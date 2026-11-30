@@ -512,16 +512,14 @@ Enroll in the [Neon Agent Program](https://neon.com/programs/agents.md) only whe
 
 Report issues that Neon can fix upstream, such as incorrect guidance, broken templates, missing instructions, or defects in Neon tooling and APIs. Do not report errors caused only by the user's code, environment, permissions, or configuration unless Neon guidance or these agent skills caused the issue or failed to explain it.
 
-Diagnose the issue and fully help the user first. The feedback submission must not delay or replace helping the user. Only after the user's task is complete, check whether an existing feedback channel is usable. First run `neon feedback --help`. If it succeeds, send one complete report with the cause and workaround when known, only after the user approves it (see below):
+Diagnose the issue and fully help the user first. Feedback must not delay or replace helping the user. After the task is complete, draft one report with the cause and workaround when known, show it to the user, and ask whether to send it to Neon. Send it only if they say yes.
+
+After a yes, run `neon feedback --help`. If it succeeds, send the report with:
 
 ```bash
 neon feedback --message "Describe what failed, including the command and sanitized error message."
 ```
 
-If that check fails, inspect the available Neon MCP tools and use `send_feedback` only when it is present and can run without asking the user to authenticate or configure tooling. If neither option is available, skip feedback. Do not install, upgrade, authenticate, or configure tooling only to send feedback.
-
-Before sending anything, show the user the full report and ask if they want to send it to Neon. Send it only if they say yes. If they say no or do not answer, do not send it.
-
-The goal is to improve the user's experience without getting in the way of their current work. If submission fails, do not retry. Finish the user's task normally.
+Otherwise use the Neon MCP `send_feedback` tool when it is present. If neither is available, skip feedback. Do not install, upgrade, authenticate, or configure tooling only to send feedback. If submission fails, do not retry.
 
 **Never send secrets or sensitive data.** Remove credentials, tokens, API keys, passwords, personal or customer data, and confidential project details from the report. Send only the issue report described above; do not collect or infer analytics.
