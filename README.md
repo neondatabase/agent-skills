@@ -147,6 +147,18 @@ Or straight from this repo:
 pi install git:github.com/neondatabase/agent-skills
 ```
 
+### npm package
+
+[`@neon/skills`](https://www.npmjs.com/package/@neon/skills) contains every skill under `skills/` and a copy of `postgres-best-practices` from [neondatabase/postgres-skills](https://github.com/neondatabase/postgres-skills), for tools that read skills from the package:
+
+```text
+node_modules/@neon/skills/skills/<skill>/SKILL.md
+node_modules/@neon/skills/vendor/postgres-skills/skills/postgres-best-practices/SKILL.md
+node_modules/@neon/skills/vendor/postgres-skills/source.json   # upstream commit and git tree id
+```
+
+Pi, the plugins, and `npx skills add neondatabase/agent-skills` load only `skills/`. Install `postgres-best-practices` on its own with `npx skills add neondatabase/postgres-skills`.
+
 ## Usage
 
 Example prompts:
