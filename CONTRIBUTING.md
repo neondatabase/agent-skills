@@ -28,6 +28,15 @@ npm run sync:plugins
 
 `npm run validate:skill-docs` (part of `validate:ci`) fails if a generated file no longer matches the hash in its header. The script is local-only until the docs launch; a neon.com source and a scheduled refresh are follow-ups.
 
+The npm package also ships `postgres-best-practices` from [neondatabase/postgres-skills](https://github.com/neondatabase/postgres-skills) under `vendor/github.com/neondatabase/postgres-skills/`. It sits outside `skills/`, so the plugins, Pi, and the skills CLI don't install it (AGENTS.md explains the path). [`scripts/sync-postgres-skills.mjs`](scripts/sync-postgres-skills.mjs) copies it from one upstream commit and records that commit and a sha256 of the files in `source.json`. Don't edit the copy. Upstream changes arrive only when you re-vendor and then release (see Releasing):
+
+```bash
+npm run sync:postgres-skills                   # latest postgres-skills main
+npm run sync:postgres-skills -- --ref <sha>    # or a full 40-character commit
+```
+
+`npm run validate:postgres-skills` (part of `validate:ci`) fails if the vendored files no longer match the recorded hash.
+
 ## Releasing
 
 `package.json` holds the plugin version, and the manifests that declare one — the root `plugin.json` and `kimi.plugin.json`, both `marketplace.json` catalogs, and each plugin's client manifest — are generated from it. Bump it and commit:
@@ -62,7 +71,7 @@ npm ci --ignore-scripts
 npm run validate:ci
 ```
 
-This runs `npm run validate:agent-plugin` for the root Agent Plugins v1 package, plugin manifest validation under `plugins/`, `npm run validate:versions` to confirm every manifest matches the version in `package.json`, skill validation (`skills-ref` on every directory under `skills/`), the skill reference-graph check, and `npm run validate:skill-docs` for the docs-generated references. See `AGENTS.md` for the full CI/CD picture and the paired **neon-for-agent-platforms** repo.
+This runs `npm run validate:agent-plugin` for the root Agent Plugins v1 package, plugin manifest validation under `plugins/`, `npm run validate:versions` to confirm every manifest matches the version in `package.json`, skill validation (`skills-ref` on every directory under `skills/`), the skill reference-graph check, `npm run validate:skill-docs` for the docs-generated references, and `npm run validate:postgres-skills` for the vendored postgres-skills copy. See `AGENTS.md` for the full CI/CD picture and the paired **neon-for-agent-platforms** repo.
 
 The Agent Plugins manifest schema is closed, so none of `skills`, `mcpServers`, `hooks`, or `logo` may appear in the root `plugin.json`. MCP servers are declared in the root `mcp.json` and skills are discovered from the root `skills/`; `hooks` and `logo` are client-only and belong in the packaging under `plugins/`. `AGENTS.md` lists the full set of allowed fields.
 
