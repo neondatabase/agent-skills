@@ -68,7 +68,7 @@ Functions have public HTTPS URLs. Verify a JWT or API key at the top of the hand
 Inspect the repo before provisioning.
 
 1. Map requested capabilities: login, files, HTTP APIs, LLM calls, live data, SQL.
-2. Reuse what is already there: a supplied `DATABASE_URL`, an existing ORM or driver, Better Auth, Clerk or another auth provider, S3 or another object store, an existing `.neon` / `neon.ts`, an existing Data API or PostgREST client.
+2. Reuse what is already there: a supplied `DATABASE_URL`, a Neon project already connected to the repo's Vercel project, an existing ORM or driver, Better Auth, Clerk or another auth provider, S3 or another object store, an existing `.neon` / `neon.ts`, an existing Data API or PostgREST client.
 3. Select Neon primitives for capabilities that are still undecided.
 4. Provision only when infrastructure is missing: `neon init` / `neon link` / Claimable, then `neon.ts`, then `neon deploy`.
 5. Verify the app flow (sign-in, upload, API call), not only that env vars landed.
@@ -98,6 +98,39 @@ New projects are created in AWS regions. Prefer pooled `DATABASE_URL` for applic
 Use `neon-auth` to choose identity and to implement Managed Better Auth; the [Auth guide](references/auth.md) points there. Keep existing Better Auth, Clerk, and Supabase Auth unless the user asked to migrate login. Auth cannot be enabled on a project with IP Allow or Private Networking.
 
 Neon has no built-in key-value store or message queue. For a cache, rate limiting, or background jobs, pair it with Upstash Redis and QStash, and keep any Redis or queue the app already uses.
+
+## Neon projects connected to Vercel
+
+A Neon project can be connected to a Vercel project through a Vercel integration. Before provisioning anything, check whether the repo's Vercel project already has one.
+
+1. Look for `.vercel/project.json` or `.vercel/repo.json`. If present, the app is linked to a Vercel project.
+2. If the Vercel CLI is installed and signed in, list the linked project's env var names (`vercel env ls`) and look for `DATABASE_URL`. Use the Vercel skill for Vercel commands. Do not run `vercel link` in an unlinked directory just to check.
+3. If a Neon project is already connected, link to it via `neon link --project-id <id>`. Do not create a second project.
+
+There are two integration modes. See [Integrating Neon with Vercel](https://neon.com/docs/guides/vercel-overview.md).
+
+| Mode | Created through | Billing | Neon account |
+| --- | --- | --- | --- |
+| Vercel-Managed (Marketplace, "Create New Neon Account") | Vercel Marketplace, not `neon init` | Vercel | Created and managed by Vercel |
+| Neon-Managed (Connectable Accounts, "Link Existing Neon Account") | The user's own Neon account | Neon | The user's existing account |
+
+Both modes create a Neon branch for each Vercel preview deployment and inject `DATABASE_URL` for it. Ask the user which mode they use if it matters and you can't tell. Do not choose a billing relationship for them.
+
+What changes for a connected project:
+
+- **Previews:** Do not create preview branches by hand or add a CI pipeline for them. See [Branching in CI/CD](https://neon.com/docs/ai/skills/neon-postgres/references/branching.md#branching-in-cicd).
+- **Production and preview env:** The integration owns `DATABASE_URL` and `DATABASE_URL_UNPOOLED` in the Vercel project. Do not overwrite them from the Neon CLI.
+- **Local `DATABASE_URL`:** Get it from Neon, not from Vercel: `neon checkout <branch>` or `neon env pull`, or `neon connection-string <branch> --pooled`. Pick one tool per env file, and never overwrite an existing key without confirmation.
+- **What `vercel env pull` returns:** For a Vercel-managed project, a development pull contains only `VERCEL_OIDC_TOKEN`, because the integration writes its database variables only to Preview and Production. A preview or production pull writes `[SENSITIVE]` placeholders for the secret values. `vercel env run` leaves those values empty too. Neither gives a database URL.
+- **Placeholder values:** Treat `[SENSITIVE]` as a missing value. Never use it as a connection string, and never write it into `DATABASE_URL`.
+- **OIDC token:** `VERCEL_OIDC_TOKEN` is a short-lived Vercel token (12 hours in testing), not a database credential. Keep `.env.local` gitignored, and never use the token as `DATABASE_URL`. Database auth with OIDC is out of scope for this section.
+- **CLI access:** A Vercel-Managed user may never have run `neon login`. If `neon` commands can't authenticate or can't see the project, ask the user to sign in or to set a Neon API key as `NEON_API_KEY` in the session environment. Do not create a Claimable project as a substitute.
+- **Billing:** Vercel-Managed usage is billed through Vercel, not the Neon Console. Don't send the user to Neon billing, and ask before adding paid services.
+- **Other services:** The integrations don't set variables for Object Storage, Functions, AI Gateway, or the Data API. Add those to the Vercel project yourself if the app needs them there.
+
+`.neon` and `.vercel` are independent links. Linking one does not link the other. To use the Neon CLI on a connected project, run `neon link --project-id <project-id>` after the user confirms which project.
+
+After writing any env file, run `git check-ignore <file>`. If it prints nothing, add the file to `.gitignore`.
 
 ## Neon Documentation
 
