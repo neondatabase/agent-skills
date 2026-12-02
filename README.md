@@ -30,6 +30,12 @@ A comprehensive index of documentation and best practices for Lakebase Postgres 
 
 > **Migration:** Branching and egress optimization now live in `neon-postgres`. If you previously installed `neon-postgres-branches` or `neon-postgres-egress-optimizer`, update `neon-postgres` and remove those stale local skill directories.
 
+### Postgres Best Practices
+
+[![postgres-best-practices](https://shieldcn.dev/skills/installs/neondatabase/postgres-skills/postgres-best-practices.svg?variant=branded&size=xs&label=postgres-best-practices)](https://skills.sh/neondatabase/postgres-skills/postgres-best-practices)
+
+Vendor-agnostic best practices for PostgreSQL 14 through 18: schema design, indexing, query optimization and patterns, performance diagnostics, transaction isolation, connection pooling, bulk loading, security and roles, backup and restore, logical replication, hot standby, and major version upgrades. Maintained in [neondatabase/postgres-skills](https://github.com/neondatabase/postgres-skills).
+
 ### Neon Auth
 
 [![neon-auth](https://shieldcn.dev/skills/installs/neondatabase/agent-skills/neon-auth.svg?variant=branded&size=xs&label=neon-auth)](https://skills.sh/neondatabase/agent-skills/neon-auth)
@@ -140,6 +146,18 @@ Or straight from this repo:
 ```bash
 pi install git:github.com/neondatabase/agent-skills
 ```
+
+### npm package
+
+[`@neon/skills`](https://www.npmjs.com/package/@neon/skills) contains every skill under `skills/` and a copy of `postgres-best-practices` from [neondatabase/postgres-skills](https://github.com/neondatabase/postgres-skills), for tools that read skills from the package:
+
+```text
+node_modules/@neon/skills/skills/<skill>/SKILL.md
+node_modules/@neon/skills/vendor/github.com/neondatabase/postgres-skills/skills/postgres-best-practices/SKILL.md
+node_modules/@neon/skills/vendor/github.com/neondatabase/postgres-skills/source.json   # upstream commit
+```
+
+Pi, the plugins, and `npx skills add neondatabase/agent-skills` load only `skills/`. Install `postgres-best-practices` on its own with `npx skills add neondatabase/postgres-skills`.
 
 ## Usage
 
