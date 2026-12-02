@@ -1,24 +1,20 @@
 #!/usr/bin/env node
 
 // Vendors postgres-best-practices from neondatabase/postgres-skills into
-// vendor/postgres-skills/, keeping the upstream path. It sits outside skills/
-// so the @neon/skills npm package ships it while the plugins, Pi, the Agent
-// Plugins root, and the skills CLI, which all read skills/, do not.
-//
-// vendor/postgres-skills/source.json records the upstream commit and the git
-// tree id of the skill folder at that commit (what `git rev-parse
-// <commit>:skills/postgres-best-practices` prints upstream). --check fetches
-// that commit from GitHub and fails if any vendored byte differs from it.
+// vendor/github.com/neondatabase/postgres-skills/, keeping the upstream path,
+// so the @neon/skills npm package ships it. source.json records the upstream
+// commit and a sha256 of the vendored files, so a hand edit fails the check.
 //
 // Files are read from git objects rather than a checkout, so line-ending and
 // other checkout filters cannot change the bytes.
 //
 // Usage:
-//   node scripts/sync-postgres-skills.mjs                   # vendor upstream main
+//   node scripts/sync-postgres-skills.mjs                    # vendor upstream main
 //   node scripts/sync-postgres-skills.mjs --ref <branch|sha> # vendor a ref (full 40-char sha)
-//   node scripts/sync-postgres-skills.mjs --check            # verify against source.json
+//   node scripts/sync-postgres-skills.mjs --check            # verify, offline
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -28,18 +24,28 @@ const REPOSITORY = "https://github.com/neondatabase/postgres-skills";
 const SKILL_PATH = "skills/postgres-best-practices";
 const SOURCE_FILE = "source.json";
 
-const repoRoot = process.cwd();
-const vendorRoot = path.join(repoRoot, "vendor", "postgres-skills");
-const vendorLabel = "vendor/postgres-skills";
+// Six directories down to SKILL.md: the skills CLI (1.9.1) searches five deep
+// when a requested --skill isn't in skills/, so a shallower copy would install
+// from neondatabase/agent-skills and get a second skills.sh listing.
+const vendorLabel = "vendor/github.com/neondatabase/postgres-skills";
+const vendorRoot = path.join(process.cwd(), ...vendorLabel.split("/"));
 
 const args = process.argv.slice(2);
 const checkMode = args.includes("--check");
 const refIndex = args.indexOf("--ref");
 const refArg = refIndex === -1 ? "main" : args[refIndex + 1];
-const problems = [];
 
-function fail(message) {
-  problems.push(message);
+function sha256(data) {
+  return createHash("sha256").update(data).digest("hex");
+}
+
+// One hash over every vendored file, keyed by its path under vendorRoot.
+function contentHash(files) {
+  const manifest = [...files.keys()]
+    .sort()
+    .map((file) => `${sha256(files.get(file))}  ${file}\n`)
+    .join("");
+  return sha256(manifest);
 }
 
 function git(cwd, gitArgs, { encoding = "utf8" } = {}) {
@@ -52,14 +58,15 @@ function git(cwd, gitArgs, { encoding = "utf8" } = {}) {
     });
   } catch (error) {
     const stderr = error.stderr ? error.stderr.toString().trim() : "";
-    throw new Error(`git ${gitArgs.join(" ")} failed: ${stderr || error.message}`);
+    throw new Error(
+      `git ${gitArgs.join(" ")} failed: ${stderr || error.message}`,
+    );
   }
 }
 
 // Fetches one commit of postgres-skills into a temporary repo and returns the
-// commit, the skill folder's tree id, and every file in it keyed by its path
-// relative to the repo root.
-async function fetchUpstream(ref, tmpDir) {
+// commit and every file in the skill folder keyed by its upstream path.
+function fetchUpstream(ref, tmpDir) {
   git(tmpDir, ["init", "--quiet"]);
   try {
     git(tmpDir, ["fetch", "--quiet", "--depth", "1", `${REPOSITORY}.git`, ref]);
@@ -69,177 +76,107 @@ async function fetchUpstream(ref, tmpDir) {
     );
   }
   const commit = git(tmpDir, ["rev-parse", "FETCH_HEAD^{commit}"]).trim();
-  let tree;
+  let listing;
   try {
-    tree = git(tmpDir, ["rev-parse", `${commit}:${SKILL_PATH}`]).trim();
+    listing = git(tmpDir, ["ls-tree", "-r", "-z", `${commit}:${SKILL_PATH}`]);
   } catch {
     throw new Error(`${REPOSITORY} has no ${SKILL_PATH} at ${commit}.`);
   }
 
   const files = new Map();
-  const listing = git(tmpDir, ["ls-tree", "-r", "-z", tree]);
   for (const record of listing.split("\0").filter(Boolean)) {
-    const match = record.match(/^(\d+) (\w+) ([0-9a-f]+)\t(.+)$/s);
+    const match = record.match(/^(\d+) \w+ ([0-9a-f]+)\t(.+)$/s);
     if (!match) {
       throw new Error(`Unexpected git ls-tree output: ${record}`);
     }
-    const [, mode, , blob, file] = match;
-    if (mode !== "100644" && mode !== "100755") {
+    const [, mode, blob, file] = match;
+    if (mode !== "100644") {
       throw new Error(
-        `${SKILL_PATH}/${file} at ${commit} has git mode ${mode}; only regular files can be vendored.`,
+        `${SKILL_PATH}/${file} at ${commit} has git mode ${mode}; this script vendors only regular, non-executable files.`,
       );
     }
-    files.set(`${SKILL_PATH}/${file}`, {
-      bytes: git(tmpDir, ["cat-file", "blob", blob], { encoding: "buffer" }),
-      executable: mode === "100755",
-    });
-  }
-  return { commit, tree, files };
-}
-
-function sourceRecord(commit, tree) {
-  return `${JSON.stringify({ repository: REPOSITORY, commit, path: SKILL_PATH, tree }, null, 2)}\n`;
-}
-
-async function readSource() {
-  const target = path.join(vendorRoot, SOURCE_FILE);
-  let raw;
-  try {
-    raw = await fs.readFile(target, "utf8");
-  } catch {
-    throw new Error(
-      `Missing ${vendorLabel}/${SOURCE_FILE} (run "npm run sync:postgres-skills").`,
+    files.set(
+      `${SKILL_PATH}/${file}`,
+      git(tmpDir, ["cat-file", "blob", blob], { encoding: "buffer" }),
     );
   }
-  const source = JSON.parse(raw);
-  const sha = /^[0-9a-f]{40}$/;
-  if (
-    source.repository !== REPOSITORY ||
-    source.path !== SKILL_PATH ||
-    !sha.test(source.commit ?? "") ||
-    !sha.test(source.tree ?? "")
-  ) {
-    throw new Error(
-      `${vendorLabel}/${SOURCE_FILE} must record repository ${REPOSITORY}, path ${SKILL_PATH}, and a full commit and tree sha (run "npm run sync:postgres-skills").`,
-    );
-  }
-  return source;
+  return { commit, files };
 }
 
-// Every file under vendor/postgres-skills/, keyed by its posix path relative
-// to that directory. The sync never writes a symlink, so one here is a hand
-// edit and gets reported.
+// npm pack leaves .DS_Store out of the tarball, so the check does too.
 async function readVendored() {
   const files = new Map();
-  const stack = [""];
-  while (stack.length > 0) {
-    const relDir = stack.pop();
-    let entries;
-    try {
-      entries = await fs.readdir(path.join(vendorRoot, relDir), {
-        withFileTypes: true,
-      });
-    } catch (error) {
-      if (error.code === "ENOENT" && relDir === "") return files;
-      throw error;
-    }
-    for (const entry of entries) {
-      const relPath = relDir ? `${relDir}/${entry.name}` : entry.name;
-      const absPath = path.join(vendorRoot, relPath);
-      if (entry.isSymbolicLink()) {
-        fail(`${vendorLabel}/${relPath} is a symlink; vendored files must be real files.`);
-      } else if (entry.isDirectory()) {
-        stack.push(relPath);
-      } else if (entry.isFile()) {
-        const stat = await fs.stat(absPath);
-        files.set(relPath, {
-          bytes: await fs.readFile(absPath),
-          executable: (stat.mode & 0o111) !== 0,
-        });
-      }
+  for (const entry of await fs.readdir(vendorRoot, { recursive: true })) {
+    const file = entry.split(path.sep).join("/");
+    if (file === SOURCE_FILE || path.basename(file) === ".DS_Store") continue;
+    const absPath = path.join(vendorRoot, entry);
+    if ((await fs.stat(absPath)).isFile()) {
+      files.set(file, await fs.readFile(absPath));
     }
   }
   return files;
 }
 
-async function check(tmpDir) {
-  const source = await readSource();
-  const upstream = await fetchUpstream(source.commit, tmpDir);
-  if (upstream.tree !== source.tree) {
-    fail(
-      `${vendorLabel}/${SOURCE_FILE} records tree ${source.tree}, but ${SKILL_PATH} at ${source.commit} is tree ${upstream.tree}.`,
+async function check() {
+  let source;
+  try {
+    source = JSON.parse(
+      await fs.readFile(path.join(vendorRoot, SOURCE_FILE), "utf8"),
+    );
+  } catch (error) {
+    throw new Error(
+      `Could not read ${vendorLabel}/${SOURCE_FILE} (run "npm run sync:postgres-skills"): ${error.message}`,
     );
   }
-
-  const expected = new Map(upstream.files);
-  expected.set(SOURCE_FILE, {
-    bytes: Buffer.from(sourceRecord(source.commit, upstream.tree)),
-    executable: false,
-  });
-  const actual = await readVendored();
-  for (const [file, want] of expected) {
-    const have = actual.get(file);
-    if (!have) {
-      fail(`${vendorLabel}/${file} is missing.`);
-    } else if (!have.bytes.equals(want.bytes)) {
-      fail(`${vendorLabel}/${file} differs from ${source.commit.slice(0, 7)}.`);
-    } else if (process.platform !== "win32" && have.executable !== want.executable) {
-      fail(`${vendorLabel}/${file} has the wrong executable bit.`);
-    }
-  }
-  for (const file of actual.keys()) {
-    if (!expected.has(file)) {
-      fail(`${vendorLabel}/${file} is not in ${SKILL_PATH} at ${source.commit.slice(0, 7)}.`);
-    }
+  if (contentHash(await readVendored()) !== source.sha256) {
+    throw new Error(
+      `${vendorLabel} does not match the sha256 in ${SOURCE_FILE}. Don't edit the copy: run "npm run sync:postgres-skills -- --ref ${source.commit}" to restore it, or omit --ref to move to main.`,
+    );
   }
   return source.commit;
 }
 
-async function sync(tmpDir) {
+async function sync() {
   if (!refArg || refArg.startsWith("--")) {
-    throw new Error("--ref needs a branch, a tag, or a full 40-character commit sha.");
+    throw new Error(
+      "--ref needs a branch, a tag, or a full 40-character commit sha.",
+    );
   }
-  const upstream = await fetchUpstream(refArg, tmpDir);
-  await fs.rm(vendorRoot, { recursive: true, force: true });
-  for (const [file, { bytes, executable }] of upstream.files) {
-    const target = path.join(vendorRoot, file);
-    await fs.mkdir(path.dirname(target), { recursive: true });
-    await fs.writeFile(target, bytes, { mode: executable ? 0o755 : 0o644 });
-  }
-  await fs.writeFile(
-    path.join(vendorRoot, SOURCE_FILE),
-    sourceRecord(upstream.commit, upstream.tree),
-  );
-  return upstream.commit;
-}
-
-async function main() {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "postgres-skills-"));
-  let commit;
+  let upstream;
   try {
-    commit = checkMode ? await check(tmpDir) : await sync(tmpDir);
+    upstream = fetchUpstream(refArg, tmpDir);
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 
-  if (problems.length > 0) {
-    process.stderr.write(
-      `Vendored postgres-skills is out of sync with ${REPOSITORY} (run "npm run sync:postgres-skills -- --ref ${commit}" to restore it, or omit --ref to move to main):\n`,
-    );
-    for (const problem of problems) {
-      process.stderr.write(`- ${problem}\n`);
-    }
-    process.exit(1);
+  await fs.rm(vendorRoot, { recursive: true, force: true });
+  for (const [file, bytes] of upstream.files) {
+    const target = path.join(vendorRoot, file);
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, bytes);
   }
-
-  process.stderr.write(
-    checkMode
-      ? `Vendored postgres-skills matches ${commit}.\n`
-      : `Vendored ${SKILL_PATH} from ${REPOSITORY} at ${commit}.\n`,
+  const source = {
+    repository: REPOSITORY,
+    commit: upstream.commit,
+    path: SKILL_PATH,
+    sha256: contentHash(upstream.files),
+  };
+  await fs.writeFile(
+    path.join(vendorRoot, SOURCE_FILE),
+    `${JSON.stringify(source, null, 2)}\n`,
   );
+  return upstream.commit;
 }
 
-main().catch((error) => {
+try {
+  const commit = checkMode ? await check() : await sync();
+  process.stderr.write(
+    checkMode
+      ? `Vendored postgres-skills matches the sha256 recorded for ${commit}.\n`
+      : `Vendored ${SKILL_PATH} from ${REPOSITORY} at ${commit}.\n`,
+  );
+} catch (error) {
   process.stderr.write(`${error.message}\n`);
   process.exit(1);
-});
+}

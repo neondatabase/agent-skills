@@ -28,14 +28,14 @@ npm run sync:plugins
 
 `npm run validate:skill-docs` (part of `validate:ci`) fails if a generated file no longer matches the hash in its header. The script is local-only until the docs launch; a neon.com source and a scheduled refresh are follow-ups.
 
-The npm package also ships `postgres-best-practices` from [neondatabase/postgres-skills](https://github.com/neondatabase/postgres-skills) under `vendor/postgres-skills/`. It sits outside `skills/`, so the plugins, Pi, and the skills CLI don't install it. [`scripts/sync-postgres-skills.mjs`](scripts/sync-postgres-skills.mjs) copies it from one upstream commit and records that commit and the skill folder's git tree id in `vendor/postgres-skills/source.json`. Don't edit the copy. Upstream changes arrive only when you re-vendor and then release (see Releasing):
+The npm package also ships `postgres-best-practices` from [neondatabase/postgres-skills](https://github.com/neondatabase/postgres-skills) under `vendor/github.com/neondatabase/postgres-skills/`. It sits outside `skills/`, so the plugins, Pi, and the skills CLI don't install it (AGENTS.md explains the path). [`scripts/sync-postgres-skills.mjs`](scripts/sync-postgres-skills.mjs) copies it from one upstream commit and records that commit and a sha256 of the files in `source.json`. Don't edit the copy. Upstream changes arrive only when you re-vendor and then release (see Releasing):
 
 ```bash
 npm run sync:postgres-skills                   # latest postgres-skills main
 npm run sync:postgres-skills -- --ref <sha>    # or a full 40-character commit
 ```
 
-`npm run validate:postgres-skills` (part of `validate:ci`) fetches the recorded commit from github.com and fails if any vendored file differs from it, so it needs network access.
+`npm run validate:postgres-skills` (part of `validate:ci`) fails if the vendored files no longer match the recorded hash.
 
 ## Releasing
 

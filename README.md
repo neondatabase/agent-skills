@@ -153,8 +153,8 @@ pi install git:github.com/neondatabase/agent-skills
 
 ```text
 node_modules/@neon/skills/skills/<skill>/SKILL.md
-node_modules/@neon/skills/vendor/postgres-skills/skills/postgres-best-practices/SKILL.md
-node_modules/@neon/skills/vendor/postgres-skills/source.json   # upstream commit and git tree id
+node_modules/@neon/skills/vendor/github.com/neondatabase/postgres-skills/skills/postgres-best-practices/SKILL.md
+node_modules/@neon/skills/vendor/github.com/neondatabase/postgres-skills/source.json   # upstream commit
 ```
 
 Pi, the plugins, and `npx skills add neondatabase/agent-skills` load only `skills/`. Install `postgres-best-practices` on its own with `npx skills add neondatabase/postgres-skills`.
