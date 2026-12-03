@@ -20,6 +20,9 @@
 | `pg_stat_statements` | Top queries by time, calls, rows (extension) |
 | `pg_stat_bgwriter` | Checkpoint frequency, buffer allocation |
 | `pg_stat_io` (PG16+) | I/O statistics by backend type. PG18+ adds byte-level columns and per-backend stats |
+| `pg_stat_wal` | WAL records, full-page images, and bytes. PG19+ adds `wal_fpi_bytes`, the bytes spent on full-page images |
+| `pg_stat_autovacuum_scores` (PG19+) | Per-table autovacuum priority score and whether a vacuum, analyze, or wraparound vacuum is due |
+| `pg_stat_progress_repack` (PG19+) | Progress of `REPACK`, `CLUSTER`, and `VACUUM FULL` |
 | `pg_locks` | Current locks held and awaited |
 
 ## Table Health Diagnostics
@@ -328,7 +331,9 @@ WHERE NOT bl.granted AND kl.granted;
 | `RowShareLock` | SELECT FOR UPDATE/SHARE | ExclusiveLock, AccessExclusiveLock |
 | `RowExclusiveLock` | INSERT, UPDATE, DELETE | ShareLock, ShareRowExclusiveLock, ExclusiveLock, AccessExclusiveLock |
 | `ShareLock` | CREATE INDEX (non-concurrent) | RowExclusiveLock and above |
-| `AccessExclusiveLock` | ALTER TABLE, DROP TABLE, VACUUM FULL | Everything |
+| `AccessExclusiveLock` | ALTER TABLE, DROP TABLE, VACUUM FULL, REPACK (except the final swap of `REPACK (CONCURRENTLY)`, which holds it only briefly) | Everything |
+
+**PG19 renamed buffer wait events.** The wait event type `BufferPin` is now `Buffer`, the event `BufferPin` is now `BufferCleanup`, and the `LWLock` event `BufferContent` is replaced by `BufferShared`, `BufferShareExclusive`, and `BufferExclusive` under `Buffer`. Monitoring that filters `pg_stat_activity.wait_event_type` or `wait_event` on the old names finds nothing on PG19; list the current names with `SELECT type, name FROM pg_wait_events WHERE type = 'Buffer'`.
 
 ### Advisory Locks
 
@@ -394,14 +399,33 @@ ALTER TABLE hot_table SET (
     autovacuum_analyze_scale_factor = 0.005    -- trigger analyze more often
 );
 
--- PG18+: fixed dead-tuple threshold (in addition to percentage-based)
--- autovacuum_vacuum_max_threshold = 100000000  -- trigger at fixed count regardless of table size
+-- PG18+: cap the dead-tuple threshold, so very large tables don't wait for
+-- 20% of their rows to be dead (server default 100,000,000; -1 removes the cap)
+ALTER TABLE hot_table SET (autovacuum_vacuum_max_threshold = 1000000);
+
+-- PG19+: vacuum this table's indexes with parallel autovacuum workers
+-- (needs autovacuum_max_parallel_workers > 0; the default 0 turns it off)
+ALTER TABLE hot_table SET (autovacuum_parallel_workers = 4);
 ```
+
+When checking whether autovacuum should have run, the threshold is `autovacuum_vacuum_threshold + autovacuum_vacuum_scale_factor * reltuples`, capped at `autovacuum_vacuum_max_threshold` on PG18+.
 
 **PG18 vacuum improvements:**
 - **Eager freezing**: Normal vacuums can freeze some pages opportunistically, reducing later freeze-only vacuum passes. Controlled by `vacuum_max_eager_freeze_failure_rate`.
 - **`autovacuum_worker_slots`**: New GUC specifying max background worker slots; `autovacuum_max_workers` is now adjustable at runtime.
 - **VACUUM/ANALYZE processes inheritance children by default**: Use `VACUUM (ONLY) tablename` for old behavior (parent table only).
+
+**PG19 autovacuum changes:**
+- **Parallel index vacuuming**: an autovacuum worker can process a table's indexes with parallel workers during the index vacuuming and cleanup phases. `autovacuum_max_parallel_workers` sets the per-worker ceiling (default `0`, off), the `autovacuum_parallel_workers` storage parameter sets it per table, and `max_parallel_workers` still limits the total. It helps tables with several large indexes.
+- **Prioritization**: a score now decides the order in which autovacuum processes tables. `pg_stat_autovacuum_scores` shows each table's score and the `do_vacuum`, `do_analyze`, and `for_wraparound` flags; the `autovacuum_*_score_weight` settings tune the weighting.
+
+```sql
+-- PG19+: which tables autovacuum considers most urgent
+SELECT schemaname, relname, score, do_vacuum, do_analyze, for_wraparound
+FROM pg_stat_autovacuum_scores
+ORDER BY score DESC
+LIMIT 10;
+```
 
 ### Manual VACUUM Operations
 
@@ -422,6 +446,23 @@ VACUUM FULL orders;
 VACUUM VERBOSE orders;
 ```
 
+### REPACK: Rewrite a Bloated Table (PG19+)
+
+`REPACK` replaces `VACUUM FULL` and `CLUSTER`, which still work. `CONCURRENTLY` rewrites the table while reads and writes continue, taking `ACCESS EXCLUSIVE` only for the final swap:
+
+```sql
+REPACK orders;                                     -- same rewrite as VACUUM FULL
+REPACK orders USING INDEX orders_created_at_idx;   -- same as CLUSTER
+REPACK (CONCURRENTLY) orders;                      -- online rewrite
+REPACK (CONCURRENTLY, ANALYZE) orders USING INDEX orders_created_at_idx;
+```
+
+Before running `REPACK (CONCURRENTLY)`:
+- The table needs a primary key or an index-based replica identity, and can't be unlogged, partitioned (repack its partitions instead), or a system catalog. It can't run inside a transaction block.
+- It is **not MVCC-safe**: a transaction holding a snapshot from before the repack started sees the table as empty after it commits. Don't run it while long transactions or `REPEATABLE READ` reports read the table.
+- It captures concurrent changes with logical decoding and needs a free slot under `max_repack_replication_slots`. DDL on the table during the run can make it fail.
+- Every form of `REPACK` needs free disk space for a full copy of the table and its indexes.
+
 ### Monitoring VACUUM Progress
 
 ```sql
@@ -435,6 +476,18 @@ SELECT
          THEN round(100.0 * heap_blks_vacuumed / heap_blks_total, 1)
          ELSE 0 END AS pct_complete
 FROM pg_stat_progress_vacuum;
+
+-- PG19+: why a vacuum is running and how aggressive it is.
+-- started_by: manual, autovacuum, or autovacuum_wraparound
+--   (plain autovacuum runs can be cancelled by lock conflicts; wraparound runs aren't)
+-- mode: normal, aggressive (scans every page not marked all-frozen), or failsafe
+SELECT pid, relid::regclass AS table_name, phase, mode, started_by
+FROM pg_stat_progress_vacuum;
+
+-- PG19+: progress of REPACK, CLUSTER, and VACUUM FULL
+SELECT pid, relid::regclass AS table_name, command, phase,
+       heap_blks_scanned, heap_blks_total
+FROM pg_stat_progress_repack;
 ```
 
 ## Connection Management
