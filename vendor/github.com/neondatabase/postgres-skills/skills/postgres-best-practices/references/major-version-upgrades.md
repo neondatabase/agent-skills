@@ -154,7 +154,7 @@ See `logical-replication.md` for the full live migration pattern.
 ### Disadvantages
 
 - More complex setup
-- Sequences must be synchronized manually
+- Sequences must be synchronized at cutover: by hand when the source is PG18 or earlier, or with `ALTER SUBSCRIPTION ... REFRESH SEQUENCES` when the source is PG19+
 - DDL is not replicated — schema must be created manually on the target
 - Large objects (lo) are not replicated
 - Some extensions may behave differently across versions
@@ -178,8 +178,10 @@ pg_createsubscriber \
 Read the release notes for **every version** between your current and target version. Pay attention to:
 - Removed features or changed defaults
 - Extension compatibility changes
-- Authentication changes (e.g., PG18 deprecates md5)
+- Authentication changes (e.g., PG18 deprecates md5; PG19 removes RADIUS and warns on every md5 login)
 - Behavior changes that could affect queries
+
+For upgrades to PG19, see [Upgrading to PG19](#upgrading-to-pg19) below.
 
 ### 2. Check Extension Compatibility
 
@@ -206,6 +208,45 @@ WHERE rolcanlogin AND rolpassword LIKE 'md5%';
 -- (pg_upgrade --check will catch these)
 ```
 
+### Upgrading to PG19
+
+Run these on the **old** cluster before upgrading:
+
+```sql
+-- btree_gist inet/cidr indexes: pg_upgrade refuses clusters that have them,
+-- because these opclasses can miss matching rows. Drop them and rebuild with
+-- the core GiST opclass (the default for inet/cidr in PG19), e.g.
+-- CREATE INDEX CONCURRENTLY hosts_addr_idx ON hosts USING gist (addr inet_ops);
+SELECT n.nspname AS schema, c.relname AS index
+FROM pg_index i
+JOIN pg_class c ON c.oid = i.indexrelid
+JOIN pg_namespace n ON n.oid = c.relnamespace
+JOIN pg_opclass o ON o.oid = ANY (i.indclass)
+WHERE o.opcname IN ('gist_inet_ops', 'gist_cidr_ops');
+
+-- MULE_INTERNAL encoding was removed: dump these and reload them as UTF8
+SELECT datname FROM pg_database WHERE pg_encoding_to_char(encoding) = 'MULE_INTERNAL';
+
+-- Carriage returns and line feeds are no longer allowed in these names
+SELECT 'database' AS kind, datname AS name FROM pg_database WHERE datname ~ '[\r\n]'
+UNION ALL SELECT 'role', rolname FROM pg_roles WHERE rolname ~ '[\r\n]'
+UNION ALL SELECT 'tablespace', spcname FROM pg_tablespace WHERE spcname ~ '[\r\n]';
+
+-- RADIUS was removed: replace these pg_hba.conf lines before upgrading (superuser)
+SELECT line_number, database, user_name FROM pg_hba_file_rules WHERE auth_method = 'radius';
+```
+
+Changed behavior to plan for:
+
+| Change in PG19 | What to do |
+|----------------|------------|
+| `jit` defaults to `off` | Analytical queries that relied on JIT can slow down. Compare them with `SET jit = on` and set it per role or database where it helps |
+| `default_toast_compression` defaults to `lz4` | Only newly written values change; existing pglz data stays readable |
+| `standard_conforming_strings` is always `on`; `escape_string_warning` is removed | Use `E'...'` for backslash escapes. Remove `escape_string_warning` from config files. Dumps made by a pre-19 `pg_dump` with `standard_conforming_strings = off` won't load, so dump with PG19's `pg_dump` |
+| `max_locks_per_transaction` default rises from 64 to 128 | Uses more shared memory; an explicit setting is kept |
+| A warning follows every successful md5 password login | Move roles to SCRAM (`security-roles.md`); `md5_password_warnings = off` silences it meanwhile |
+| Wait event type `BufferPin` is now `Buffer`, and event `BufferPin` is now `BufferCleanup` | Update monitoring that filters `pg_stat_activity.wait_event_type` or `wait_event` on the old names (`performance-diagnostics.md`) |
+
 ### 4. Take a Full Backup
 
 **Non-negotiable**. Before any upgrade:
@@ -228,6 +269,11 @@ pg_basebackup -D /tmp/upgrade_test -Fp -Xs -P
 
 # Initialize an empty target cluster with the new version's binaries
 /usr/lib/postgresql/17/bin/initdb -D /tmp/new_cluster
+
+# PG18+ initdb enables data checksums by default, and pg_upgrade requires both
+# clusters to match. If SHOW data_checksums is 'off' on the old cluster, add
+# --no-data-checksums here (or enable checksums on the stopped old cluster
+# first with pg_checksums --enable).
 
 # Run pg_upgrade --check against the copy
 /usr/lib/postgresql/17/bin/pg_upgrade --check \
