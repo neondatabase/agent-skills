@@ -205,6 +205,18 @@ Because `ANALYZE` executes the statement, use it only when execution is safe; do
 
 Use MCP `list_slow_queries` instead of `inspect_database` when the user specifically needs queries ranked by average execution time with a custom threshold and limit. Outside the explicit `EXPLAIN` case above, use `run_sql` only for read-only diagnostic SQL when the predefined checks do not answer the question.
 
+### Postgres logs
+
+Postgres compute logs are not queryable through Neon's branch logs yet. `neon logs query --source pg_endpoint` is accepted but returns no records. Don't use it to debug a Postgres issue, and don't read an empty result as "no errors."
+
+For Postgres server logs today:
+
+- Use the read-only `neon inspect db` checks above and `pg_stat_statements` for query behavior.
+- Export Postgres logs to an observability platform. This is in beta and is available through the Datadog, OpenTelemetry, and Grafana Cloud integrations: https://neon.com/docs/guides/opentelemetry.md, https://neon.com/docs/guides/datadog.md, https://neon.com/docs/guides/grafana-cloud.md. Check the docs for plan requirements.
+- The export sends standard Postgres server log output, so what you receive depends on the Postgres logging settings. See https://neon.com/docs/reference/metrics-logs.md.
+
+For Neon Functions and Object Storage logs, see the **Observability** section of the parent `neon` skill and its [logs reference](https://neon.com/docs/ai/skills/neon/references/logs-loki.md).
+
 ## Computes
 
 Use this when the user wants to resize a compute, change its scale-to-zero timeout, or start, suspend, restart, or delete it.
