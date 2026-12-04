@@ -207,8 +207,6 @@ Use MCP `list_slow_queries` instead of `inspect_database` when the user specific
 
 ### Postgres logs
 
-Postgres compute logs are not queryable through Neon's branch logs yet. `neon logs query --source pg_endpoint` is accepted but returns no records. Don't use it to debug a Postgres issue, and don't read an empty result as "no errors."
-
 For Postgres server logs today:
 
 - Use the read-only `neon inspect db` checks above and `pg_stat_statements` for query behavior.
