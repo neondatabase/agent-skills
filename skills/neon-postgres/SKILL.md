@@ -207,7 +207,7 @@ Use MCP `list_slow_queries` instead of `inspect_database` when the user specific
 
 ### Postgres logs
 
-`neon logs` does not return Postgres server logs yet: `--source pg_endpoint` returns no records, so an empty result does not mean there were no errors. Postgres logs reach the user only through the Datadog, OpenTelemetry, or Grafana Cloud export ([what's exported](https://neon.com/docs/reference/metrics-logs.md); setup: [OpenTelemetry](https://neon.com/docs/guides/opentelemetry.md), [Datadog](https://neon.com/docs/guides/datadog.md), [Grafana Cloud](https://neon.com/docs/guides/grafana-cloud.md)).
+`neon logs` and MCP `query_logs` do not return Postgres server logs yet: source `pg_endpoint` returns no records, so an empty result does not mean there were no errors. Postgres logs reach the user only through the Datadog, OpenTelemetry, or Grafana Cloud export on the Scale plan ([what's exported](https://neon.com/docs/reference/metrics-logs.md); setup: [OpenTelemetry](https://neon.com/docs/guides/opentelemetry.md), [Datadog](https://neon.com/docs/guides/datadog.md), [Grafana Cloud](https://neon.com/docs/guides/grafana-cloud.md)).
 
 ## Computes
 
