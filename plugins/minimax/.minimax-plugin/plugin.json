@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "name": "neon",
+  "displayName": "Neon",
+  "version": "3.1.1",
+  "description": "Manage your Neon backend with the Neon agent skills and the Neon MCP Server: Lakebase Postgres, Managed Better Auth, Realtime, Object Storage, Functions, the Data API, and AI Gateway",
+  "author": "Neon",
+  "icon": "icon.png",
+  "category": "Code",
+  "exampleQueries": [
+    "Create a Neon database and add Neon Auth to my application.",
+    "Deploy a Neon Function that uses Neon Object Storage.",
+    "Add AI to my application with the Neon AI Gateway."
+  ],
+  "apps": ["neon.app.json"],
+  "mcpServers": [],
+  "skills": [
+    "skills/neon/SKILL.md",
+    "skills/neon-ai-gateway/SKILL.md",
+    "skills/neon-auth/SKILL.md",
+    "skills/neon-functions/SKILL.md",
+    "skills/neon-object-storage/SKILL.md",
+    "skills/neon-postgres/SKILL.md",
+    "skills/neon-realtime/SKILL.md"
+  ]
+}

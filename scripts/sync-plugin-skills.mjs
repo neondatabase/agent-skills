@@ -21,6 +21,7 @@ import process from "node:process";
 // ["neon", "neon-postgres"].
 const PLUGIN_SKILLS = {
   antigravity: "*",
+  minimax: "*",
   "neon-postgres": "*",
 };
 
@@ -29,6 +30,12 @@ const PLUGIN_SKILLS = {
 // installs, so it gets the logos its manifest points at.
 const PLUGIN_DIRS = {
   antigravity: ["assets"],
+};
+
+// Client manifests that list each vendored skill by path, keyed by plugin
+// directory name. The sync rewrites that list, so "*" still ships new skills.
+const SKILL_LIST_MANIFESTS = {
+  minimax: ".minimax-plugin/plugin.json",
 };
 
 const repoRoot = process.cwd();
@@ -159,6 +166,37 @@ async function compareSkill(srcDir, destDir, label) {
   }
 }
 
+// Prints the manifest path to stdout when it is rewritten, so the pre-commit
+// hook stages only manifests the sync changed.
+async function syncSkillList(plugin, skills) {
+  const relPath = path.join("plugins", plugin, SKILL_LIST_MANIFESTS[plugin]);
+  const contents = await fs.readFile(path.join(repoRoot, relPath), "utf8");
+  const expected = skills.map((skill) => `skills/${skill}/SKILL.md`);
+  if (
+    JSON.stringify(JSON.parse(contents).skills) === JSON.stringify(expected)
+  ) {
+    return;
+  }
+  if (checkMode) {
+    fail(`${relPath}: skills list is out of date (run "npm run sync:plugins")`);
+    return;
+  }
+  // Replaces only the top-level "skills" array, so the rest of the
+  // hand-written manifest keeps its formatting.
+  const list = expected.length
+    ? `[\n${expected.map((entry) => `    ${JSON.stringify(entry)}`).join(",\n")}\n  ]`
+    : "[]";
+  const updated = contents.replace(/^( {2}"skills": )\[[^\]]*\]/m, `$1${list}`);
+  if (JSON.stringify(JSON.parse(updated).skills) !== JSON.stringify(expected)) {
+    throw new Error(
+      `${relPath}: could not rewrite the top-level "skills" array`,
+    );
+  }
+  await fs.writeFile(path.join(repoRoot, relPath), updated);
+  process.stdout.write(`${relPath}\n`);
+  process.stderr.write(`Synced the skills list in ${relPath}\n`);
+}
+
 async function main() {
   const mapping = readMapping();
 
@@ -217,6 +255,10 @@ async function main() {
           `Synced skills/${skill} -> plugins/${plugin}/skills/${skill}\n`,
         );
       }
+    }
+
+    if (SKILL_LIST_MANIFESTS[plugin]) {
+      await syncSkillList(plugin, skills);
     }
   }
 
