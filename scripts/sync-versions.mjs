@@ -40,6 +40,7 @@ const CATALOGS = [
 const CLIENT_MANIFESTS = [
   ".claude-plugin/plugin.json",
   ".cursor-plugin/plugin.json",
+  ".minimax-plugin/plugin.json",
 ];
 
 const repoRoot = process.cwd();

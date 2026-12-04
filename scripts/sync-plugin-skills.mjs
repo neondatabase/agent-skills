@@ -21,6 +21,7 @@ import process from "node:process";
 // ["neon", "neon-postgres"].
 const PLUGIN_SKILLS = {
   antigravity: "*",
+  minimax: "*",
   "neon-postgres": "*",
 };
 
