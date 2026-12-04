@@ -207,13 +207,7 @@ Use MCP `list_slow_queries` instead of `inspect_database` when the user specific
 
 ### Postgres logs
 
-For Postgres server logs today:
-
-- Use the read-only `neon inspect db` checks above and `pg_stat_statements` for query behavior.
-- Export Postgres logs to an observability platform through the Datadog, OpenTelemetry, and Grafana Cloud integrations: https://neon.com/docs/guides/opentelemetry.md, https://neon.com/docs/guides/datadog.md, https://neon.com/docs/guides/grafana-cloud.md. Check the docs for plan requirements.
-- The export sends standard Postgres server log output, so what you receive depends on the Postgres logging settings. See https://neon.com/docs/reference/metrics-logs.md.
-
-For Neon Functions and Object Storage logs, see the **Observability** section of the parent `neon` skill and its [logs reference](https://neon.com/docs/ai/skills/neon/references/logs-loki.md).
+`neon logs` does not return Postgres server logs yet: `--source pg_endpoint` returns no records, so an empty result does not mean there were no errors. Postgres logs reach the user only through the Datadog, OpenTelemetry, or Grafana Cloud export ([what's exported](https://neon.com/docs/reference/metrics-logs.md); setup: [OpenTelemetry](https://neon.com/docs/guides/opentelemetry.md), [Datadog](https://neon.com/docs/guides/datadog.md), [Grafana Cloud](https://neon.com/docs/guides/grafana-cloud.md)).
 
 ## Computes
 
