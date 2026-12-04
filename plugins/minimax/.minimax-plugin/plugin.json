@@ -6,7 +6,6 @@
   "description": "Manage your Neon backend with the Neon agent skills and the Neon MCP Server: Lakebase Postgres, Managed Better Auth, Realtime, Object Storage, Functions, the Data API, and AI Gateway",
   "author": "Neon",
   "icon": "icon.png",
-  "darkIcon": "icon-dark.png",
   "category": "Code",
   "exampleQueries": [
     "Create a Neon database and add Neon Auth to my application.",

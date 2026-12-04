@@ -101,7 +101,6 @@ const ALLOWED_FILES = new Set([
   ".minimax-plugin/plugin.json",
   "README.md",
   "icon.png",
-  "icon-dark.png",
   "neon.app.json",
 ]);
 const ALLOWED_DIRS = ["skills/"];
@@ -440,7 +439,6 @@ function decodeImage(buffer, extension) {
 }
 
 function checkIcon(field, value, files) {
-  if (value === undefined && field === "darkIcon") return;
   if (!isNonBlank(value)) {
     fail(`${field} is required and must be a relative path`);
     return;
@@ -528,7 +526,13 @@ function checkManifest(manifest, files) {
   }
 
   checkIcon("icon", manifest.icon, files);
-  checkIcon("darkIcon", manifest.darkIcon, files);
+  // MiniMax's production validator rejects darkIcon, even empty or null, until
+  // most desktop users run a version that supports it (package-format-v1.md).
+  if (Object.hasOwn(manifest, "darkIcon")) {
+    fail(
+      `${manifestPath}: darkIcon is rejected by MiniMax's Marketplace validator (DARK_ICON_TEMPORARILY_DISABLED); ship icon only`,
+    );
+  }
 
   for (const field of ["apps", "mcpServers", "skills"]) {
     if (!Array.isArray(manifest[field])) {

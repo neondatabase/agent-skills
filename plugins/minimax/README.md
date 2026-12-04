@@ -7,7 +7,7 @@ This plugin gives MiniMax Code (desktop) and MiniMax Agent (cloud) the Neon agen
 - `.minimax-plugin/plugin.json`: the MiniMax Plugin manifest.
 - `neon.app.json`: the reference to the Neon MCP Server, integrated as a MiniMax App. It holds only the provider key that MiniMax confirms. MiniMax stores the connection and sign-in settings, so none of them live in this package.
 - `skills/`: the Neon agent skills. Each one is exposed as `neon:<skill-name>`, for example `neon:neon-postgres`.
-- `icon.png` and `icon-dark.png`: the Neon logomark.
+- `icon.png`: the Neon logomark.
 
 ## Using it
 
