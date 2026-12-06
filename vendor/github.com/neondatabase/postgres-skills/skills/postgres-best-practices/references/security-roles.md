@@ -336,7 +336,8 @@ host      all         all         0.0.0.0/0       reject
 | Method | Security | Use case |
 |--------|----------|----------|
 | `scram-sha-256` | Strong | **Recommended default** — salted challenge-response |
-| `md5` | Weak | Legacy — **deprecated in PG18** (emits warnings) |
+| `md5` | Weak | Legacy — **deprecated in PG18** (warns when an md5 password is set). PG19 also warns after every successful md5 login; `md5_password_warnings = off` silences both |
+| `oauth` | Strong | PG18+: OAuth 2.0 bearer tokens, checked by a validator library loaded through `oauth_validator_libraries` (server built `--with-libcurl`) |
 | `cert` | Strong | Client certificate (mutual TLS) |
 | `peer` | Strong | Local connections — maps OS user to PG role |
 | `ident` | Moderate | TCP — maps OS user via ident server |
@@ -344,6 +345,8 @@ host      all         all         0.0.0.0/0       reject
 | `ldap` | Moderate | LDAP directory authentication |
 | `trust` | None | **Never use in production** — no password required |
 | `reject` | N/A | Explicitly deny connections |
+
+PG19 removed the `radius` method. A PG19 server can't load a `pg_hba.conf` that still has `radius` lines, so it won't start with one; move those users to `ldap`, `cert`, or `scram-sha-256` before upgrading.
 
 ### Best Practices
 

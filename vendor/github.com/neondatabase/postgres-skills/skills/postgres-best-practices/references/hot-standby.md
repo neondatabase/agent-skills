@@ -4,6 +4,7 @@
 - Streaming replication overview
 - Hot standby configuration
 - Monitoring replication lag
+- Read-your-writes on a standby (PG19+)
 - Replication conflicts
 - Synchronous vs asynchronous replication
 - Promoting a standby
@@ -122,6 +123,25 @@ SELECT
 -- Returns true on a standby, false on a primary
 SELECT pg_is_in_recovery();
 ```
+
+## Read-Your-Writes on a Standby (PG19+)
+
+When reads go to an async standby, a read right after a write can miss it. `WAIT FOR LSN` blocks on the standby until it has replayed past a given LSN:
+
+```sql
+-- On the primary, after the write commits: keep this LSN with the request
+SELECT pg_current_wal_insert_lsn();   -- e.g. 0/0306EE20
+
+-- On the standby, before the read
+WAIT FOR LSN '0/0306EE20' WITH (TIMEOUT '2s', NO_THROW);
+-- status: success | timeout | not in recovery
+SELECT * FROM orders WHERE customer_id = 42;
+```
+
+- With `NO_THROW`, check the returned `status` and send the read to the primary on `timeout`. Without it, a timeout raises an error.
+- `WAIT` is a top-level command: it can't run inside a function, procedure, or `DO` block. Run it outside a transaction block or as the first statement of one, before anything takes a lock or a snapshot.
+- The default mode, `standby_replay`, waits until the change is visible on the standby. `standby_write` and `standby_flush` wait only until the standby has written or flushed the WAL, not replayed it. `MODE 'primary_flush'` runs on the primary and waits for a local flush.
+- `not in recovery` means the server is a primary or was promoted during the wait. The LSN may belong to the old timeline, so re-check before trusting the read.
 
 ## Replication Conflicts
 

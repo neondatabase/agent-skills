@@ -23,7 +23,7 @@ Logical replication streams row-level changes (INSERT, UPDATE, DELETE) from a **
 ### Prerequisites
 
 **On the publisher:**
-- `wal_level = logical` (requires restart if changing)
+- `wal_level = logical` (requires restart if changing). PG19+: with `wal_level = replica` (the default), logical decoding turns on automatically when the first logical replication slot is created, and `effective_wal_level` reports the level in effect
 - Sufficient `max_replication_slots` (one per subscription)
 - Sufficient `max_wal_senders` (one per subscription + headroom)
 - Tables must have a replica identity (primary key by default)
@@ -38,7 +38,8 @@ Logical replication streams row-level changes (INSERT, UPDATE, DELETE) from a **
 Check current settings:
 
 ```sql
-SHOW wal_level;               -- must be 'logical'
+SHOW wal_level;               -- must be 'logical' (PG19+: 'replica' also works)
+SHOW effective_wal_level;     -- PG19+: 'logical' once a logical slot exists
 SHOW max_replication_slots;   -- must have available slots
 SHOW max_wal_senders;         -- must have available senders
 
@@ -70,6 +71,13 @@ CREATE PUBLICATION my_pub FOR TABLES IN SCHEMA public;
 -- Prefer listing tables explicitly if you may need to change the set later.
 CREATE PUBLICATION my_pub FOR ALL TABLES;
 
+-- PG19+: publish all tables except a few. Replace the exclusion list later with
+-- ALTER PUBLICATION my_pub SET ALL TABLES EXCEPT (TABLE ...)
+CREATE PUBLICATION my_pub FOR ALL TABLES EXCEPT (TABLE audit_log, session_cache);
+
+-- PG19+: also publish sequences, so subscribers can sync their values
+CREATE PUBLICATION my_pub FOR ALL TABLES, ALL SEQUENCES;
+
 -- Publish only specific operations
 CREATE PUBLICATION inserts_only FOR TABLE events
     WITH (publish = 'insert');
@@ -81,6 +89,8 @@ CREATE PUBLICATION active_orders FOR TABLE orders
 -- Publish specific columns only (PG15+)
 CREATE PUBLICATION partial_customers FOR TABLE customers (id, name, email);
 ```
+
+`FOR ALL TABLES`, `FOR TABLES IN SCHEMA`, and `FOR ALL SEQUENCES` require a superuser, and so does `ALTER PUBLICATION ... SET ALL TABLES`. In `EXCEPT`, a partitioned table can only be named by its root, which excludes every partition. When a subscription uses several publications, a table excluded by one but included by another is replicated.
 
 ### Replica Identity
 
@@ -444,13 +454,30 @@ ALTER SUBSCRIPTION my_sub REFRESH PUBLICATION;
 5. **Cutover**:
    - Stop writes to source (set `default_transaction_read_only = on` or revoke write access)
    - Wait for final lag to drain to zero
-   - Verify sequences: advance sequences on target to match source
+   - Sync sequences: `ALTER SUBSCRIPTION ... REFRESH SEQUENCES` when the source is PG19+, otherwise set them by hand (see below)
    - Switch application connection strings
 6. **Cleanup**: Drop subscription, drop publication, drop replication slot
 
 ### Sequence Synchronization
 
-Logical replication does **NOT** replicate sequences. Before cutover, sync them:
+Sequence values are never streamed with row changes. Before PG19, logical replication does **not** copy them at all. From PG19, a publisher can publish sequences and the subscriber copies their values on request. Either way, sync sequences at cutover, after writes to the source have stopped.
+
+**Source on PG19+** (sequence sync requires the publisher to run PG19 or later):
+
+```sql
+-- On SOURCE: include sequences in the publication
+CREATE PUBLICATION my_pub FOR ALL TABLES, ALL SEQUENCES;
+
+-- On TARGET: CREATE SUBSCRIPTION copies initial values (copy_data = true, the default).
+-- At cutover, re-sync every sequence the subscription knows about:
+ALTER SUBSCRIPTION my_sub REFRESH SEQUENCES;
+```
+
+- `ALTER SUBSCRIPTION ... REFRESH PUBLICATION` copies only sequences added since the last refresh. `REFRESH SEQUENCES` re-copies all of them.
+- Sequence definitions (increment, bounds) must match on both sides. On a mismatch the sync worker logs an error and keeps retrying; fix it with `ALTER SEQUENCE` on the subscriber. Errors are counted in `pg_stat_subscription_stats.sync_seq_error_count`.
+- `pg_subscription_rel` lists sequences next to tables. For a sequence, `srsublsn` is the publisher sequence's page LSN at the last sync, not replication progress. Compare it with `page_lsn` from `pg_get_sequence_data()` on the publisher to spot drift. Drift within one cached block of values (typically 32) does not move the LSN, so refresh at cutover rather than relying on the comparison.
+
+**Source on PG18 or earlier** (including upgrades from an older version to PG19), set the values by hand:
 
 ```sql
 -- On SOURCE: get current sequence values
@@ -590,6 +617,20 @@ PG18 adds `idle_replication_slot_timeout` to automatically invalidate inactive r
 SHOW idle_replication_slot_timeout;  -- auto-invalidates stale slots
 ```
 
+### Detecting Update-Deleted Conflicts (PG19+)
+
+By default, an update that arrives for a row the subscriber already deleted is reported as `update_missing`. To tell those apart as `update_deleted`, retain the information conflict detection needs on the subscriber:
+
+```sql
+-- On the subscriber (also requires track_commit_timestamp = on there)
+CREATE SUBSCRIPTION my_sub
+    CONNECTION 'host=publisher_host dbname=mydb user=repl_user'
+    PUBLICATION my_pub
+    WITH (retain_dead_tuples = true, max_retention_duration = 600000);  -- cap retention at 10 minutes
+```
+
+This creates a physical slot named `pg_conflict_detection` on the subscriber. Retained data piles up while the subscription is disabled or its apply worker keeps failing, so turn `retain_dead_tuples` off for subscriptions that will stay inactive; the slot's `xmin` in `pg_replication_slots` shows the oldest information still held. It can't be enabled when the publisher is a physical standby.
+
 ### Generated Column Replication (PG18+)
 
 Logical replication can now replicate generated column values via the `publish_generated_columns` publication option:
@@ -605,6 +646,10 @@ CREATE PUBLICATION my_pub FOR TABLE orders
 SHOW wal_level;
 -- If not 'logical', it requires a restart to change
 -- In postgresql.conf: wal_level = logical
+
+-- PG19+: 'replica' is enough. Logical decoding switches on when the first
+-- logical slot is created and back off after the last one is dropped.
+SHOW effective_wal_level;
 ```
 
 On managed platforms, `wal_level` may be controlled by the platform's settings UI or API rather than `postgresql.conf`.
