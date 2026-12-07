@@ -11,9 +11,7 @@
  * Zero-dependency (Node 20+ builtins and global fetch).
  *
  * Usage:
- *   node scripts/check-skill-links.mjs            # check every skill
- *   node scripts/check-skill-links.mjs --json     # machine-readable output
- *   node scripts/check-skill-links.mjs --skill X  # check one skill
+ *   node scripts/check-skill-links.mjs
  */
 
 import { promises as fs } from "node:fs";
