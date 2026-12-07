@@ -1,20 +1,20 @@
 ---
 name: neon-functions
 description: >-
-  Long-running, serverless Node.js HTTP functions deployed onto your Neon
-  branch, with DATABASE_URL injected automatically and compute that runs next
-  to your data. Use when a user wants to host an API, an AI agent with long
-  streaming responses, a WebSocket or server-sent-events (SSE) server, a
-  webhook handler, a Discord bot, an MCP server, or any request/response
-  workload that risks timing out on short, lambda-style serverless functions —
-  and wants it to branch with their database. Also use for Function Triggers:
-  a cron or an object-storage event that POSTs to a function. Triggers include
-  "serverless function", "deploy an API", "long-running function",
-  "streaming agent", "SSE server", "WebSocket server", "webhook handler",
-  "MCP server", "cron", "scheduled function", "object storage trigger",
-  "on upload", "function that won't time out", "function logs",
-  "Neon Functions", "Neon Compute", "DDoS protection", "rate limiting", and
-  "production hardening". For live UIs over database rows, use neon-realtime.
+  Long-running, serverless Node.js HTTP functions on your Neon branch, with
+  DATABASE_URL injected and compute next to your data. Use when a user wants
+  to host an API, an AI agent with long streaming responses, a WebSocket or
+  server-sent-events (SSE) server, a webhook handler, a Discord bot, an MCP
+  server, or any request/response workload that times out on lambda-style
+  serverless functions — and wants it to branch with their database. Also use
+  for Function Triggers: a cron or an object-storage event that POSTs to a
+  function. Triggers include "serverless function", "deploy an API",
+  "long-running function", "streaming agent", "SSE server", "WebSocket
+  server", "webhook handler", "MCP server", "cron", "scheduled function",
+  "object storage trigger", "on upload", "function logs", "Neon Functions",
+  "Neon Compute", "DDoS protection", "rate limiting", "production hardening",
+  "software factory", "agent pipeline", "agentic SDLC", and "coding agents
+  that open PRs". For live UIs over database rows, use neon-realtime.
 metadata:
   parent: neon
   source: https://github.com/neondatabase/agent-skills/tree/main/skills/neon-functions
@@ -209,6 +209,10 @@ Trigger routes must not require a user JWT or `X-Secret`; Neon POSTs to the nati
 An [MCP](https://modelcontextprotocol.io) server fits Functions well: MCP's streamable HTTP transport is a plain `POST` on one endpoint (`/mcp`). Use the official `@modelcontextprotocol/sdk` 1.30.0 or later with `WebStandardStreamableHTTPServerTransport` on Hono, build a stateless server and transport per request, and return `405` with `Allow: POST` for GET and DELETE. Use `@hono/mcp` only for a known client that doesn't send the MCP `Accept` headers.
 
 Because the function's URL is public, **authenticate before connecting the transport**: Managed Better Auth as the OAuth server for third-party clients (`@neon/oauth`; see the `neon-auth` skill's [oauth-server.md](https://neon.com/docs/ai/skills/neon-auth/references/oauth-server.md)), or an API-key or session-JWT check for your own callers. Public-consumer edge protection: [references/production-hardening.md](references/production-hardening.md). **Before you build an MCP server, read [references/mcp.md](references/mcp.md).**
+
+## Software Factories
+
+For a software factory, where coding agents turn GitHub issues, Sentry errors, and pull requests into pull requests and review comments, start from `neon functions new software-factory`. Its [README](https://github.com/neondatabase/examples/tree/main/registry/software-factory#how-it-works) describes the design: one job per signal, each in its own VM, and a `factory/` git branch per code job. The template creates no Neon branch per job: its VMs get no `DATABASE_URL`, and the `jobs` table lives on the factory's own branch. When the factory works on an app that runs on Neon, set up that app's CI to create a schema-only database branch for each pull request, because factory pull requests run CI before review ([`neon-postgres` branching](https://neon.com/docs/ai/skills/neon-postgres/references/branching.md)).
 
 ## Integrations and Observability
 
