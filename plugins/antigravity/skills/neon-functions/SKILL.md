@@ -212,7 +212,7 @@ Because the function's URL is public, **authenticate before connecting the trans
 
 ## Software Factories
 
-For a software factory, where coding agents turn GitHub issues, Sentry errors, and pull requests into pull requests and reviews, start from the template: `neon functions new software-factory`. **Before you build or change one, read [references/software-factory.md](references/software-factory.md)** for its one-job, one-git-branch-per-request design.
+For a software factory, where coding agents turn GitHub issues, Sentry errors, and pull requests into pull requests and reviews, start from `neon functions new software-factory`. Its [README](https://github.com/neondatabase/examples/tree/main/registry/software-factory#how-it-works) describes the design: one job per signal, each in its own VM, and a `factory/` git branch per code job. All jobs share the factory's Neon branch. When the factory works on an app that runs on Neon, give each of its pull requests a database branch ([`neon-postgres` branching](https://neon.com/docs/ai/skills/neon-postgres/references/branching.md)).
 
 ## Integrations and Observability
 
