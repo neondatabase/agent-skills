@@ -52,8 +52,10 @@
     "validate:versions": "node scripts/sync-versions.mjs --check",
     "validate:skills": "node scripts/validate-skills.mjs",
     "validate:references": "node scripts/check-skill-references.mjs",
+    "validate:links": "node scripts/check-skill-links.mjs",
     "validate:skill-docs": "node scripts/sync-skill-docs.mjs --check",
     "validate:postgres-skills": "node scripts/sync-postgres-skills.mjs --check",
+    "check:postgres-skills-upstream": "node scripts/check-postgres-skills-upstream.mjs",
     "validate:ci": "npm run validate:agent-plugin && npm run validate:antigravity-plugin && npm run validate:minimax-plugin && npm run validate:plugins && npm run validate:versions && npm run validate:skills && npm run validate:references && npm run validate:skill-docs && npm run validate:postgres-skills"
   },
   "devDependencies": {
