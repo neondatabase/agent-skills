@@ -42,6 +42,4 @@ jobs:
           node-version: "20"
 
       - name: Check external links in skills
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/check-skill-links.mjs

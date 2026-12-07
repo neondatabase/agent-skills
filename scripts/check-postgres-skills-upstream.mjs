@@ -5,7 +5,7 @@
  * upstream neondatabase/postgres-skills main for files under source.path.
  *
  * Exits 0 when up to date (or when upstream commits did not touch source.path),
- * 1 when upstream has new changes under source.path, and 2 on API/read error.
+ * and non-zero when upstream has new changes under source.path or on error.
  */
 
 import { promises as fs } from "node:fs";

@@ -89,7 +89,7 @@ function stripCodePreservingLines(markdown) {
 }
 
 /** Returns { url, line } entries for every HTTP(S) markdown link in `markdown`. */
-export function extractHttpLinks(markdown) {
+function extractHttpLinks(markdown) {
   const stripped = stripCodePreservingLines(markdown);
   const lines = stripped.split("\n");
   const found = [];
@@ -163,9 +163,6 @@ async function requestOnce(url, method) {
     "user-agent": USER_AGENT,
     accept: "text/html,application/xhtml+xml,application/json,text/markdown,text/plain,*/*;q=0.8",
   };
-  if (process.env.GITHUB_TOKEN && new URL(url).hostname === "api.github.com") {
-    headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-  }
   const response = await fetch(url, {
     method,
     headers,
@@ -281,23 +278,18 @@ async function mapLimit(items, limit, fn) {
 }
 
 async function main() {
-  const args = process.argv.slice(2);
-  const jsonMode = args.includes("--json");
-  const skillArg = args.includes("--skill") ? args[args.indexOf("--skill") + 1] : null;
-
   let entries;
   try {
     entries = await fs.readdir(SKILLS_ROOT, { withFileTypes: true });
   } catch (error) {
     console.error(`Failed to read skills directory: ${error.message}`);
-    process.exit(2);
+    process.exit(1);
   }
 
-  let skillNames = entries
+  const skillNames = entries
     .filter((e) => e.isDirectory())
     .map((e) => e.name)
     .sort((a, b) => a.localeCompare(b));
-  if (skillArg) skillNames = skillNames.filter((n) => n === skillArg);
 
   const occurrences = new Map();
   for (const name of skillNames) {
@@ -319,26 +311,18 @@ async function main() {
     .filter((item) => !item.ok)
     .map((item) => ({ ...item, locations: occurrences.get(item.url) ?? [] }));
 
-  if (jsonMode) {
-    console.log(JSON.stringify({ checked: urls.length, broken }, null, 2));
-  } else {
-    console.log(`Skill external link check (${urls.length} unique URL(s) across ${skillNames.length} skill(s))\n`);
-    for (const item of broken) {
-      console.log(`  [FAIL] ${item.url}  (${item.error})`);
-      for (const loc of item.locations) console.log(`           - ${loc}`);
-    }
+  console.log(`Skill external link check (${urls.length} unique URL(s) across ${skillNames.length} skill(s))\n`);
+  for (const item of broken) {
+    console.log(`  [FAIL] ${item.url}  (${item.error})`);
+    for (const loc of item.locations) console.log(`           - ${loc}`);
   }
 
   if (broken.length > 0) {
-    if (!jsonMode) {
-      console.error(`\n[FAIL] ${broken.length} broken link(s) found.`);
-    }
+    console.error(`\n[FAIL] ${broken.length} broken link(s) found.`);
     process.exit(1);
   }
 
-  if (!jsonMode) console.log(`[OK] All ${urls.length} unique link(s) resolved with 2xx.`);
+  console.log(`[OK] All ${urls.length} unique link(s) resolved with 2xx.`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  await main();
-}
+await main();
