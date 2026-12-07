@@ -93,7 +93,7 @@ Key points:
 
 Link: https://neon.com/docs/introduction/branching.md
 
-For detailed branch creation workflows (normal vs schema-only branches, reset-from-parent, CLI/MCP selection, and CI/CD patterns), read [Branching workflows](references/branching.md).
+For detailed branch creation workflows (normal vs schema-only branches, reset-from-parent, CLI/MCP selection, and CI/CD patterns), read [Branching workflows](https://neon.com/docs/ai/skills/neon-postgres/references/branching.md).
 
 ## Migrations
 
@@ -105,7 +105,7 @@ Use a **direct (non-pooled)** connection string when you run the migration, not 
 
 Use this when a user reports high database bills, unexpected network transfer, egress spikes, query overfetching, or wants a cost-efficiency review of database query patterns.
 
-Before editing code, read [Egress optimization](references/egress-optimization.md). Audit all five patterns: unused columns, missing pagination, repeated static reads, application-side aggregation, and JOIN duplication. Do not stop after fixing `SELECT *`.
+Before editing code, read [Egress optimization](https://neon.com/docs/ai/skills/neon-postgres/references/egress-optimization.md). Audit all five patterns: unused columns, missing pagination, repeated static reads, application-side aggregation, and JOIN duplication. Do not stop after fixing `SELECT *`.
 
 Work in four steps: diagnose which queries transfer the most data, analyze the code behind them, fix the anti-patterns, then verify that behavior is preserved and transfer drops.
 
@@ -305,10 +305,10 @@ Link: https://neon.com/docs/guides/logical-replication-guide.md
 
 Use Lakebase Search for semantic, full-text, and hybrid search:
 
-- For semantic search, including generating embeddings with the Neon AI Gateway, read [Vector search](references/vector-search.md).
-- For full-text search with BM25 ranking, read [Full-text search](references/full-text-search.md).
-- For combining semantic and lexical results with fusion or reranking, read [Hybrid search](references/hybrid-search.md).
-- For managing any of the above through Drizzle ORM, read [Managing Lakebase Search with Drizzle](references/lakebase-search-drizzle.md).
+- For semantic search, including generating embeddings with the Neon AI Gateway, read [Vector search](https://neon.com/docs/ai/skills/neon-postgres/references/vector-search.md).
+- For full-text search with BM25 ranking, read [Full-text search](https://neon.com/docs/ai/skills/neon-postgres/references/full-text-search.md).
+- For combining semantic and lexical results with fusion or reranking, read [Hybrid search](https://neon.com/docs/ai/skills/neon-postgres/references/hybrid-search.md).
+- For managing any of the above through Drizzle ORM, read [Managing Lakebase Search with Drizzle](https://neon.com/docs/ai/skills/neon-postgres/references/lakebase-search-drizzle.md).
 
 Links:
 
