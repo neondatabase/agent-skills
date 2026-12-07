@@ -68,7 +68,7 @@ Functions have public HTTPS URLs. Verify a JWT or API key at the top of the hand
 Inspect the repo before provisioning.
 
 1. Map requested capabilities: login, files, HTTP APIs, LLM calls, live data, SQL.
-2. Reuse what is already there: a supplied `DATABASE_URL`, an existing ORM or driver, Better Auth, Clerk or another auth provider, S3 or another object store, an existing `.neon` / `neon.ts`, an existing Data API or PostgREST client.
+2. Reuse what is already there: a supplied `DATABASE_URL`, a Neon project already connected to the repo's Vercel project, an existing ORM or driver, Better Auth, Clerk or another auth provider, S3 or another object store, an existing `.neon` / `neon.ts`, an existing Data API or PostgREST client.
 3. Select Neon primitives for capabilities that are still undecided.
 4. Provision only when infrastructure is missing: `neon init` / `neon link` / Claimable, then `neon.ts`, then `neon deploy`.
 5. Verify the app flow (sign-in, upload, API call), not only that env vars landed.
@@ -98,6 +98,10 @@ New projects are created in AWS regions. Prefer pooled `DATABASE_URL` for applic
 Use `neon-auth` to choose identity and to implement Managed Better Auth; the [Auth guide](references/auth.md) points there. Keep existing Better Auth, Clerk, and Supabase Auth unless the user asked to migrate login. Auth cannot be enabled on a project with IP Allow or Private Networking.
 
 Neon has no built-in key-value store or message queue. For a cache, rate limiting, or background jobs, pair it with Upstash Redis and QStash, and keep any Redis or queue the app already uses.
+
+## Neon projects connected to Vercel
+
+A Neon project may already be connected to the repo's Vercel project through a Vercel integration. Check `.vercel/project.json` or `.vercel/repo.json` before provisioning. If a Neon project is connected, link to it with `neon link --project-id <id>` and do not create a second one. The integration owns `DATABASE_URL` in the Vercel project, and `[SENSITIVE]` values from `vercel env pull` are placeholders, never connection strings. **Before you provision, link, or write env files for a Vercel-connected app, read [references/vercel.md](references/vercel.md)** for the two integration modes, billing, and env rules.
 
 ## Neon Documentation
 

@@ -224,6 +224,12 @@ Because `neon checkout` applies this policy when it **creates** a branch, a fres
 
 ## Branching in CI/CD
 
+**Vercel previews first.** If a Vercel integration (Vercel-Managed or Neon-Managed) connects the project, it already creates a branch for each preview deployment and injects `DATABASE_URL`. Do not add a second pipeline or create preview branches by hand. Check for existing branches first (`neon branches list`). The `preview/` TTL policy in the `neon.ts` example above applies to branches created through `neon checkout`. Do not assume it governs branches the integration created.
+
+Cleanup differs by integration. Neon-Managed deletes the branch with the Git branch. Vercel-Managed follows Vercel's deployment retention, which can leave branches for a long time. Review stale preview branches now and then, or delete them from your own workflow.
+
+Use the recipes below only when there is no integration: custom CI/CD, or a host without one.
+
 Common CI/CD use cases for Neon branches:
 
 - **Per-PR preview deployments:** Branch on PR open, deploy the preview against it, delete on close. Each PR gets an isolated database branch. Injecting the branch's `DATABASE_URL` into the deployed app is hosting-provider-specific — see [preview-branches-with-cloudflare](https://github.com/neondatabase/preview-branches-with-cloudflare), [preview-branches-with-vercel](https://github.com/neondatabase/preview-branches-with-vercel), or [preview-branches-with-fly](https://github.com/neondatabase/preview-branches-with-fly) for tested patterns.
