@@ -4,7 +4,7 @@ A Neon project can be connected to a Vercel project through a Vercel integration
 
 1. Look for `.vercel/project.json` or `.vercel/repo.json`. If present, the app is linked to a Vercel project.
 2. If the Vercel CLI is installed and signed in, list the linked project's env var names (`vercel env ls`) and look for `DATABASE_URL`. Use the Vercel skill for Vercel commands. Do not run `vercel link` in an unlinked directory just to check.
-3. If a Neon project is already connected, link to it via `neon link --project-id <id>`. Do not create a second project.
+3. If a Neon project is already connected, link to it via `neon link --project-id <id>`. Do not create a second project. The link pins the default branch, which serves the Vercel production deployment, and pulls its `DATABASE_URL` into the local env file. Before running migrations or schema changes, run `neon checkout <dev-branch> --create` to create a non-production branch and pull its env in place of the production values.
 
 There are two integration modes. See [Integrating Neon with Vercel](https://neon.com/docs/guides/vercel-overview.md).
 

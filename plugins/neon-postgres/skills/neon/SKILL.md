@@ -101,7 +101,7 @@ Neon has no built-in key-value store or message queue. For a cache, rate limitin
 
 ## Neon projects connected to Vercel
 
-A Neon project may already be connected to the repo's Vercel project through a Vercel integration. Check `.vercel/project.json` or `.vercel/repo.json` before provisioning. If a Neon project is connected, link to it with `neon link --project-id <id>` and do not create a second one. The integration owns `DATABASE_URL` in the Vercel project, and `[SENSITIVE]` values from `vercel env pull` are placeholders, never connection strings. **Before you provision, link, or write env files for a Vercel-connected app, read [references/vercel.md](references/vercel.md)** for the two integration modes, billing, and env rules.
+Check `.vercel/project.json` or `.vercel/repo.json` before provisioning. If a Neon project is connected, link it with `neon link --project-id <id>` instead of making a second one. It pulls the production `DATABASE_URL`; run `neon checkout <dev-branch> --create` before migrations. The integration owns `DATABASE_URL` in the Vercel project, and `[SENSITIVE]` values from `vercel env pull` are placeholders, never connection strings. **Before you provision, link, or write env files for a Vercel-connected app, read [references/vercel.md](references/vercel.md)** for the two integration modes, billing, and env rules.
 
 ## Neon Documentation
 
