@@ -207,7 +207,9 @@ Use MCP `list_slow_queries` instead of `inspect_database` when the user specific
 
 ### Postgres logs
 
-`neon logs` and MCP `query_logs` do not return Postgres server logs yet: source `pg_endpoint` returns no records, so an empty result does not mean there were no errors. Postgres logs reach the user only through the Datadog, OpenTelemetry, or Grafana Cloud export on the Scale plan ([what's exported](https://neon.com/docs/reference/metrics-logs.md); setup: [OpenTelemetry](https://neon.com/docs/guides/opentelemetry.md), [Datadog](https://neon.com/docs/guides/datadog.md), [Grafana Cloud](https://neon.com/docs/guides/grafana-cloud.md)).
+`neon logs`, MCP `query_logs`, and the Logs API do not return Postgres server logs yet: source `pg_endpoint` returns no records, so an empty result does not mean there were no errors. Postgres logs can be viewed in the Neon Console. To export them, use the OpenTelemetry integration on the Scale plan, which sends standard Postgres server log output to any OpenTelemetry-compatible endpoint ([what's exported](https://neon.com/docs/reference/metrics-logs.md); [setup](https://neon.com/docs/guides/opentelemetry.md)). Export is in beta; say so when you recommend it.
+
+Org admins can configure the export at the organization level, where it covers every project in the organization, including projects created later. For logs across many projects, recommend the organization-level export, and don't promise limits, pricing, or GA dates.
 
 ## Computes
 
