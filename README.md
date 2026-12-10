@@ -72,6 +72,12 @@ Long-running, serverless Node.js HTTP functions deployed onto your Neon branch, 
 
 Neon Realtime makes any SQL query live. Build realtime, reactive apps and agents on Lakebase Postgres, with type-safe live queries and optimistic mutations.
 
+### PGlite
+
+[![pglite](https://shieldcn.dev/skills/installs/neondatabase/agent-skills/pglite.svg?variant=branded&size=xs&label=pglite)](https://skills.sh/neondatabase/agent-skills/pglite)
+
+Build with [PGlite](https://pglite.dev) (embedded WASM Postgres) in Node, Bun, Deno, or the browser — setup, filesystems, queries, live queries, extensions, testing, tooling, ORMs, and moving a PGlite database to cloud Postgres on Neon. Install on its own with `npx skills add neondatabase/agent-skills -s pglite`.
+
 ## Installation
 
 ```bash
@@ -113,6 +119,15 @@ You can also install the skills as a Claude Code plugin, which bundles the Neon 
 
 After installation, you'll be prompted to authenticate with Neon via OAuth when you first use MCP tools.
 
+If you only want the `pglite` skill without the Neon MCP Server (no Neon login required):
+
+```
+/plugin marketplace add neondatabase/agent-skills
+/plugin install pglite@neon
+```
+
+> `neon-postgres@neon` already includes the `pglite` skill, so Neon users do not need to install both plugins.
+
 The top-level `skills/` directory remains the source of truth. Plugin folders ship real copies of the skill directories they expose, regenerated with `npm run sync:plugins` — see [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
 ### Cursor Plugin
@@ -123,6 +138,12 @@ Run this command in chat:
 
 ```text
 /add-plugin neon-postgres
+```
+
+Or install only the `pglite` skill without the Neon MCP Server (not needed if you already installed `neon-postgres`):
+
+```text
+/add-plugin pglite
 ```
 
 ### Kimi Code Plugin

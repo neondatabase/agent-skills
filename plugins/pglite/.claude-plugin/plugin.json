@@ -1,0 +1,14 @@
+{
+  "name": "pglite",
+  "version": "3.1.1",
+  "description": "Build with PGlite (embedded WASM Postgres) in Node, Bun, Deno, or the browser — setup, storage, queries, live queries, extensions, testing, and moving to cloud Postgres",
+  "author": {
+    "name": "Neon",
+    "url": "https://neon.com"
+  },
+  "homepage": "https://pglite.dev",
+  "repository": "https://github.com/neondatabase/agent-skills",
+  "license": "Apache-2.0",
+  "keywords": ["pglite", "postgres", "wasm", "embedded", "database"],
+  "skills": "./skills/"
+}

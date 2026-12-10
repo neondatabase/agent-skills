@@ -12,10 +12,18 @@
     {
       "name": "neon-postgres",
       "source": "./plugins/neon-postgres",
-      "description": "Manage your Neon backend with the Neon agent skills and the Neon MCP Server: Lakebase Postgres, Managed Better Auth, Realtime, Object Storage, Functions, the Data API, and AI Gateway",
+      "description": "Manage your Neon backend with the Neon agent skills and the Neon MCP Server: Lakebase Postgres, PGlite, Managed Better Auth, Realtime, Object Storage, Functions, the Data API, and AI Gateway",
       "version": "3.1.1",
       "category": "database",
-      "tags": ["neon", "lakebase", "postgres", "serverless", "database", "mcp"]
+      "tags": ["neon", "lakebase", "postgres", "pglite", "serverless", "database", "mcp"]
+    },
+    {
+      "name": "pglite",
+      "source": "./plugins/pglite",
+      "description": "Build with PGlite (embedded WASM Postgres) in Node, Bun, Deno, or the browser without requiring a Neon account or MCP connection",
+      "version": "3.1.1",
+      "category": "database",
+      "tags": ["pglite", "postgres", "wasm", "embedded", "database"]
     }
   ]
 }
