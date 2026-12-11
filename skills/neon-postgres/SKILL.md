@@ -329,7 +329,7 @@ Running migrations, dumps, or replication over the pooled connection can fail, a
 
 ### Least-privilege Postgres roles
 
-For a role without `neon_superuser`, run `neon roles create --name app_user --access read_write` (or `read_only`).
+For a role without `neon_superuser`, run `neon roles create --name app_user --access read_write` (or `read_only`); requires neon CLI 8.18+ (older versions ignore `--access` and create a `neon_superuser` role).
 
 For custom grants: `CREATE ROLE app_user NOLOGIN PASSWORD '<random alphanumeric>';`, your `GRANT`s, `neon roles reset-password app_user`, then `ALTER ROLE app_user LOGIN;`.
 
