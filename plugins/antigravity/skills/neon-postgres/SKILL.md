@@ -333,6 +333,6 @@ For a role without `neon_superuser`, run `neon roles create --name app_user --ac
 
 For custom grants: `CREATE ROLE app_user NOLOGIN PASSWORD '<random alphanumeric>';`, your `GRANT`s, `neon roles reset-password app_user`, then `ALTER ROLE app_user LOGIN;`.
 
-`neondb_owner` can't revoke grants owned by Neon's `cloud_admin`: `PUBLIC` keeps `CONNECT` on `postgres` and `template1` (the `REVOKE` only warns) and `EXECUTE` on `pg_catalog.lo_*`, and on PG 16+ `cloud_admin` grants the `ADMIN` option on roles you create. Use a separate Neon project for hard isolation.
+`neondb_owner` can't revoke grants owned by Neon's `cloud_admin`: `PUBLIC` keeps `CONNECT` on `postgres` and `template1` (the `REVOKE` only warns) and `EXECUTE` on `pg_catalog.lo_*`, and on PG 16+ your role's `ADMIN` option on roles it creates is granted by `cloud_admin`, so you can't revoke it. Use a separate Neon project for hard isolation.
 
 See https://neon.com/docs/manage/roles.md and https://neon.com/docs/manage/database-access.md.
