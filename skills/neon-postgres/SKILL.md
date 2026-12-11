@@ -329,15 +329,10 @@ Running migrations, dumps, or replication over the pooled connection can fail, a
 
 ### Least-privilege Postgres roles
 
-For a non-`neon_superuser` role, use `neon roles create --name app_user --access read_write --database <db>` (or `--access read_only`). It creates the role `NOLOGIN` with a throwaway password, resets the password through the Neon API, waits for readiness, and enables `LOGIN`.
+For a role without `neon_superuser`, run `neon roles create --name app_user --access read_write` (or `read_only`).
 
-For custom grants, run `CREATE ROLE app_user NOLOGIN PASSWORD '<60-bit-throwaway>';`, apply explicit `GRANT`s, optionally clear the throwaway query with `SELECT pg_stat_statements_reset();`, then run `neon roles reset-password app_user` and `ALTER ROLE app_user LOGIN;`.
+For custom grants: `CREATE ROLE app_user NOLOGIN PASSWORD '<random alphanumeric>';`, your `GRANT`s, `neon roles reset-password app_user`, then `ALTER ROLE app_user LOGIN;`.
 
-Neon platform constraints on SQL-managed roles:
-
-- **No client-hashed passwords:** `psql \password` and pre-hashed `SCRAM-SHA-256$...` literals fail at `COMMIT` with `XX000` / `SendDeltasToControlPlane` (HTTP 400). Pass plaintext with at least 60-bit entropy.
-- **No Console/CLI/API reset on `PASSWORD NULL` roles:** set an initial plaintext password with `ALTER ROLE <role> PASSWORD '<plaintext>';` before resetting through Neon.
-- **Wait for async `apply_config`:** Console and API resets propagate asynchronously; wait for the operation to finish before connecting, or use `neon roles reset-password`, which waits by default.
-- **Expected `cloud_admin` boundaries:** `PUBLIC` retains `CONNECT` on `postgres`/`template1` (PG 15+ gives `PUBLIC` no `CREATE` on `public`) and `EXECUTE` on `pg_catalog.lo_*`, and on PG 16+ `CREATEROLE` holds `ADMIN` grants on SQL-created roles. Use a separate Neon project for hard isolation.
+`neondb_owner` can't revoke grants owned by Neon's `cloud_admin`: `PUBLIC` keeps `CONNECT` on `postgres` and `template1` (the `REVOKE` only warns) and `EXECUTE` on `pg_catalog.lo_*`, and on PG 16+ `cloud_admin` grants the `ADMIN` option on roles you create. Use a separate Neon project for hard isolation.
 
 See https://neon.com/docs/manage/roles.md and https://neon.com/docs/manage/database-access.md.
