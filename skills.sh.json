@@ -11,6 +11,11 @@
       "title": "Neon Services",
       "description": "Use Neon services beyond Lakebase Postgres.",
       "skills": ["neon-ai-gateway", "neon-functions", "neon-object-storage", "neon-realtime"]
+    },
+    {
+      "title": "Local & Embedded",
+      "description": "Run Postgres locally or in the browser with PGlite, and move to cloud Postgres when ready.",
+      "skills": ["pglite"]
     }
   ]
 }

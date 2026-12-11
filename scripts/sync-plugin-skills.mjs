@@ -23,6 +23,7 @@ const PLUGIN_SKILLS = {
   antigravity: "*",
   minimax: "*",
   "neon-postgres": "*",
+  pglite: ["pglite"],
 };
 
 // Other top-level directories each plugin vendors whole, keyed by plugin

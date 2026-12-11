@@ -1,7 +1,7 @@
 {
   "name": "neon",
   "version": "3.1.1",
-  "description": "Manage your Neon backend with the Neon agent skills and the Neon MCP Server: Lakebase Postgres, Managed Better Auth, Realtime, Object Storage, Functions, the Data API, and AI Gateway",
+  "description": "Manage your Neon backend with the Neon agent skills and the Neon MCP Server: Lakebase Postgres, PGlite, Managed Better Auth, Realtime, Object Storage, Functions, the Data API, and AI Gateway",
   "author": {
     "name": "Neon",
     "url": "https://neon.com"

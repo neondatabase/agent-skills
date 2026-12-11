@@ -21,6 +21,7 @@
     "skills/neon-functions/SKILL.md",
     "skills/neon-object-storage/SKILL.md",
     "skills/neon-postgres/SKILL.md",
-    "skills/neon-realtime/SKILL.md"
+    "skills/neon-realtime/SKILL.md",
+    "skills/pglite/SKILL.md"
   ]
 }
