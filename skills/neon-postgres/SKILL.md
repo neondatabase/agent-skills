@@ -1,19 +1,19 @@
 ---
 name: neon-postgres
 description: >-
-  Guides and best practices for working with Lakebase Postgres on Neon:
-  connections, pooled vs direct, schema migrations, branching (including
-  schema-only, reset-from-parent, and branch-per-PR workflows), autoscaling,
-  scale-to-zero, instant restore, read replicas, IP allow lists, logical
-  replication, egress optimization, and Lakebase Search. Use when the work is
-  an existing DATABASE_URL, SQL, schema, inspect, or search. New backends, Auth,
-  files, Functions, and LLM calls go to the parent `neon` skill. Live queries,
+  Lakebase Postgres on Neon: connections, pooled vs direct, schema migrations,
+  branching (reset-from-parent), autoscaling, scale-to-zero, instant restore,
+  read replicas, IP allow lists, logical replication, egress optimization,
+  Postgres roles, and Lakebase Search. Use when the work is an existing
+  DATABASE_URL, SQL, schema, inspect, or search. New backends, Auth, files,
+  Functions, and LLM calls go to the parent `neon` skill. Live queries,
   reactive UIs, and realtime data go to `neon-realtime`. Also use for
   "@neondatabase/serverless", "@neon/neon-js", "neon inspect db", "neon
   postgres computes", "Neon branch", "schema-only branch", "reset branch",
-  "branch per PR", high database bills, network transfer or egress, Free plan
-  limits or a compute suspended over quota (SQLSTATE 53000, HTTP 402), SELECT *
-  optimization, query overfetching, "semantic search", "vector search", "full-text search", "BM25", or "hybrid
+  "branch per PR", "least-privilege role", "CREATE ROLE", high database bills,
+  network transfer or egress, Free plan limits or compute suspended over quota
+  (SQLSTATE 53000, HTTP 402), SELECT * optimization, query overfetching,
+  "semantic search", "vector search", "full-text search", "BM25", or "hybrid
   search".
 metadata:
   parent: neon
@@ -326,3 +326,18 @@ Neon gives you two connection strings for the same database: a **pooled** one (h
 - **Direct (`DATABASE_URL_UNPOOLED`)** — schema migrations (Prisma Migrate, Drizzle Kit, Alembic, and others), `pg_dump` / `pg_restore`, logical replication, `LISTEN`/`NOTIFY`, and anything relying on `SET` or other session state.
 
 Running migrations, dumps, or replication over the pooled connection can fail, and never in a way that names pooling: `prepared statement "s0" already exists` from Prisma Migrate, a `SET search_path` that doesn't persist past its own transaction so the next query reports `relation "mytable" does not exist`, or a write intermittently hitting a read-only transaction (`SQLSTATE 25006`) that a pooled backend inherited from an earlier client. Migration tools generally take both strings at once — Prisma's `directUrl` alongside `url` — so point that at the direct one rather than swapping `DATABASE_URL` and losing pooling for the application. See https://neon.com/docs/connect/connection-pooling.md.
+
+### Least-privilege Postgres roles
+
+For a non-`neon_superuser` role, use `neon roles create --name app_user --access read_write --database <db>` (or `--access read_only`). It creates the role `NOLOGIN` with a throwaway password, resets the password through the Neon API, waits for readiness, and enables `LOGIN`.
+
+For custom grants, run `CREATE ROLE app_user NOLOGIN PASSWORD '<60-bit-throwaway>';`, apply explicit `GRANT`s, optionally clear the throwaway query with `SELECT pg_stat_statements_reset();`, then run `neon roles reset-password app_user` and `ALTER ROLE app_user LOGIN;`.
+
+Neon platform constraints on SQL-managed roles:
+
+- **No client-hashed passwords:** `psql \password` and pre-hashed `SCRAM-SHA-256$...` literals fail at `COMMIT` with `XX000` / `SendDeltasToControlPlane` (HTTP 400). Pass plaintext with at least 60-bit entropy.
+- **No Console/CLI/API reset on `PASSWORD NULL` roles:** set an initial plaintext password with `ALTER ROLE <role> PASSWORD '<plaintext>';` before resetting through Neon.
+- **Wait for async `apply_config`:** Console and API resets propagate asynchronously; wait for the operation to finish before connecting, or use `neon roles reset-password`, which waits by default.
+- **Expected `cloud_admin` boundaries:** `PUBLIC` retains `CONNECT` on `postgres`/`template1` (PG 15+ gives `PUBLIC` no `CREATE` on `public`) and `EXECUTE` on `pg_catalog.lo_*`, and on PG 16+ `CREATEROLE` holds `ADMIN` grants on SQL-created roles. Use a separate Neon project for hard isolation.
+
+See https://neon.com/docs/manage/roles.md and https://neon.com/docs/manage/database-access.md.
