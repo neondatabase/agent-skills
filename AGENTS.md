@@ -77,9 +77,9 @@ None of these carries a version, so `sync-versions.mjs` neither reads nor writes
 
 ## Downstream Marketplaces — Keep in Sync
 
-This repo (`skills/`) is the source of truth. The Neon skills are also published as plugins in external marketplaces that **vendor their own copies** of the skill files, so changes here do **not** propagate automatically. Whenever you add or change a skill, mirror it in each downstream marketplace:
+This repo (`skills/`) is the source of truth. The Neon skills are also published as plugins in external marketplaces that **vendor their own copies** of the skill files, so changes here do **not** propagate automatically. Whenever you add or change a skill, update each downstream marketplace to mirror it:
 
-- **OpenAI** (ChatGPT and Codex) — not a GitHub PR. Build the [portable plugin release ZIP](#portable-plugin-release-zip), then upload it to the existing `neon-postgres` plugin in the [OpenAI plugin portal](https://platform.openai.com/plugins) (**Upload plugin to make changes**), clear the automated findings, and publish the approved version. See OpenAI's [submission guide](https://developers.openai.com/plugins/deploy/submission). The plugin is no longer in [`openai/plugins`](https://github.com/openai/plugins): OpenAI removed `plugins/neon-postgres/` on 2026-08-26 (openai/plugins#388), so the old fork `andrelandgraf/plugins` is not used. To see the live version, read `release.version` from `https://chatgpt.com/backend-api/ps/plugins/plugin_asdk_app_69e0086d87088191a3edc052fa50c29f` (no login needed). This is the endpoint Codex uses. It is not documented, so it may change.
+- **OpenAI** — update the Neon plugin in the [OpenAI plugin portal](https://platform.openai.com/plugins)
 - **Grok (xAI)** — [`xai-org/plugin-marketplace`](https://github.com/xai-org/plugin-marketplace), Neon plugin at `external_plugins/neon/` (fork: `andrelandgraf/plugin-marketplace`)
 - **JetBrains** — [`JetBrains/skills`](https://github.com/JetBrains/skills), top-level skill dirs (e.g. `neon/`, `neon-postgres/`); keep `metadata.source` pointing back here
 
