@@ -101,6 +101,16 @@ Test a migration on a branch of production, against production-like data, before
 
 Use a **direct (non-pooled)** connection string when you run the migration, not a pooled one. `neon connection-string` returns the direct string by default; make sure the hostname does not include the `-pooler` suffix.
 
+## Postgres Versions and Upgrades
+
+Use this when the user picks a Postgres version for a new project, asks which versions Neon runs, or wants a major version upgrade.
+
+- Neon runs Postgres 14 through 19, and 18 is the default. Pick the version when creating the project with `neon projects create --pg-version <version>`.
+- Postgres 19 doesn't support the Data API, Realtime, or data anonymization yet, and some extensions aren't available on it. Create projects that need them on Postgres 18.
+- A project's major version can't change, and Neon doesn't support `pg_upgrade`. Upgrading means a new project on the target version and a data migration.
+
+Read [Postgres versions and upgrades](references/postgres-versions.md) before creating a Postgres 19 project or planning an upgrade.
+
 ## Egress Optimization
 
 Use this when a user reports high database bills, unexpected network transfer, egress spikes, query overfetching, or wants a cost-efficiency review of database query patterns.
@@ -153,6 +163,7 @@ When using Neon MCP, call `inspect_database` with `projectId` and one `check`. P
 | Which relations consume storage?               | `table-sizes`, `index-sizes`         |
 | Is an index unused or a table scanned heavily? | `unused-indexes`, `seq-scans`        |
 | What has run for 5+ minutes or holds locks?    | `long-running-queries`, `locks`      |
+| Which active queries are stuck, and on what?   | `stalled-queries`                    |
 | Which queries consume the most total time?     | `outliers`                           |
 | Which queries run most often?                  | `calls`                              |
 | Does the active data fit in compute cache?     | `lfc-hit-rate`, `working-set`        |
@@ -162,6 +173,7 @@ When using Neon MCP, call `inspect_database` with `projectId` and one `check`. P
 Do not confuse these checks:
 
 - `long-running-queries` reports statements running **right now** for more than five minutes.
+- `stalled-queries` reports active queries running for 30+ seconds across the whole compute, with their wait events, blocking PIDs, and parallel workers. Use it during an incident to see what is stuck and what is blocking it.
 - `outliers` ranks the top queries by cumulative execution time since statistics were reset. It does not rank by mean latency.
 - `calls` ranks by execution count over the same statistics history.
 
@@ -173,7 +185,7 @@ Do not confuse these checks:
 - A sequential scan can be correct for a small table or a query reading much of a table. Check table size, selectivity, and the query plan before adding an index.
 - `bloat` is a statistical estimate. Confirm the impact and plan locks or maintenance before `VACUUM FULL`, `REINDEX`, or similar remediation.
 - Cache and Postgres statistics reset when compute restarts, including scale-to-zero suspension. Run a representative workload before interpreting fresh `lfc-hit-rate`, `working-set`, `vacuum-stats`, or `pg_stat_statements` results.
-- Compute-wide checks (`lfc-hit-rate`, `working-set`, and `replication-slots`) run once even when inspecting every database.
+- Compute-wide checks (`stalled-queries`, `lfc-hit-rate`, `working-set`, and `replication-slots`) run once even when inspecting every database.
 - One failing database can fail an all-databases inspection; retry the relevant check with an explicit `databaseName` to isolate it.
 
 ### Inspect Neon Cache Behavior Per Query
@@ -298,6 +310,7 @@ Key points:
 
 - Neon supports native logical replication workflows.
 - Useful for replicating to/from external Postgres systems.
+- For a near-zero-downtime major version upgrade, replicate into a new project; see [Postgres versions and upgrades](references/postgres-versions.md).
 
 Link: https://neon.com/docs/guides/logical-replication-guide.md
 
