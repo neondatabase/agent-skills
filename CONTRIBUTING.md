@@ -50,15 +50,15 @@ The same pre-commit hook runs `npm run sync:versions` and stages the rewritten m
 
 ## Keep downstream marketplaces in sync
 
-The Neon skills are also published as plugins in external marketplaces that **vendor their own copies** of the skill files. Changes here do **not** propagate automatically. Whenever you add or change a skill, open a PR in each downstream marketplace to mirror the change:
+The Neon skills are also published as plugins in external marketplaces that **vendor their own copies** of the skill files. Changes here do **not** propagate automatically. Whenever you add or change a skill, mirror the change in each downstream marketplace:
 
 | Marketplace | Repo | Neon plugin / skill path | Our fork |
 | --- | --- | --- | --- |
-| OpenAI | [`openai/plugins`](https://github.com/openai/plugins) | `plugins/neon-postgres/` | `andrelandgraf/plugins` |
+| OpenAI (ChatGPT and Codex) | [OpenAI plugin portal](https://platform.openai.com/plugins), not GitHub | `neon-postgres` plugin: upload the portable plugin ZIP | — |
 | Grok (xAI) | [`xai-org/plugin-marketplace`](https://github.com/xai-org/plugin-marketplace) | `external_plugins/neon/` | `andrelandgraf/plugin-marketplace` |
 | JetBrains | [`JetBrains/skills`](https://github.com/JetBrains/skills) | Top-level skill dirs (e.g. `neon/`, `neon-postgres/`) | — |
 
-Each marketplace has its own packaging and validation steps — follow that repo's contributing guide when opening the mirror PR. For JetBrains, copy each skill directory from `skills/` into a flat top-level directory in their catalog (include any `references/`), keep `metadata.source` pointing back here, and optionally add a README table row.
+Each marketplace has its own packaging and validation steps — follow that repo's contributing guide when opening the mirror PR. OpenAI takes an upload instead of a PR: build the portable plugin ZIP described in `AGENTS.md`, upload it to the existing plugin in the portal, and publish the approved version. OpenAI removed the old `openai/plugins` copy in August 2026. For JetBrains, copy each skill directory from `skills/` into a flat top-level directory in their catalog (include any `references/`), keep `metadata.source` pointing back here, and optionally add a README table row.
 
 Regenerated docs references count as a skill change: after `npm run sync:docs`, mirror the updated `references/` files to every marketplace above.
 
