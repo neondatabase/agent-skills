@@ -2,7 +2,9 @@
 
 ### How checkout composes with neon.ts
 
-When a `neon.ts` is present, `neon checkout <name> --create` applies your policy as it **creates** a branch, so a fresh branch comes up with its declared settings and services already in place. Pass `--env <file>` on that create so Function env that reads `process.env` resolves (`neon checkout feat --create --env .env.local`). Existing process env wins over the file. On an _existing_ branch, checkout pulls available variables and lists missing declarations under `Not deployed`. Apply config changes explicitly with `neon deploy --env <file>` (alias for `neon config apply`). `--update-existing` auto-confirms overriding remote settings; add it only after reviewing those changes.
+When a `neon.ts` is present, `neon checkout <name> --create` applies your policy as it **creates** a branch, so a fresh branch comes up with its declared settings and services already in place. Pass `--env <file>` on that create so Function env that reads `process.env` resolves (`neon checkout feat --create --env .env.local`). Existing process env wins over the file.
+
+On an _existing_ branch, checkout pulls available variables and lists the missing services and buckets it detects under `Not deployed`. The pull doesn't check Functions or triggers. Apply config changes explicitly with `neon deploy --env <file>` (alias for `neon config apply`). `--update-existing` auto-confirms overriding remote settings; add it only after reviewing those changes.
 
 ### Opting out of local env vars
 

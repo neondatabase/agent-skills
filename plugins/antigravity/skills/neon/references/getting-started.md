@@ -124,7 +124,7 @@ neon link --org-id <org-id> --project-name my-app --region-id aws-us-east-2
 1. `neon link` — Writes org, project, and branch IDs to a git-ignored `.neon` file. Run once per project. Once linked, project- and branch-scoped commands no longer need `--project-id` or `--branch` (for example, `neon branch list`). Non-interactive: `--org-id` / `--project-id` / `--project-name` plus `--region-id`, and `-y` when appropriate. There is no `neon link --agent`.
 2. `neon checkout <branch-name>` — Pins a branch in `.neon` and pulls that branch's env. An existing branch is enough. A missing **name** needs `--create` for unattended use (`neon checkout dev --create`). A missing branch **id** cannot be created. Interactive checkout with no name may offer to create; do not rely on that unattended. Drives the [Branch-First Dev Flow](../SKILL.md#branch-first-dev-flow) below.
 3. `neon config init` — Initializes a `neon.ts` file, which declares how you provision and manage Neon services, in the root of the project.
-4. `neon env pull` writes the linked branch's Neon variables to `.env` or `.env.local` (override with `--file`). On claimed projects it includes all enabled services and the default AI Gateway credential, even when `neon.ts` declares only some services.
+4. `neon env pull` writes the linked branch's Neon variables to `.env` or `.env.local` (override with `--file`). On claimed projects, it can include services omitted from `neon.ts`, but `aiGateway: false` excludes the AI Gateway credential. If `neon.ts` omits Object Storage and the target env file contains another provider's `AWS_*` keys, the pull leaves out Object Storage variables.
 
 ### Bootstrap a New Project
 
