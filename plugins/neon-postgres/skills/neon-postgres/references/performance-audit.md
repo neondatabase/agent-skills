@@ -62,7 +62,7 @@ Check these before choosing anything to investigate. Use the message as written,
 Pick at most five, in this order, and only with metric evidence:
 
 1. **Top queries by total time** from `outliers`. Total time is call count multiplied by mean time, so a fast query called constantly can rank first.
-2. **Compute size.** A cache hit ratio below 99% for an OLTP workload, together with a working set larger than the minimum compute's memory, points at compute size, not code. See [Neon extension](https://neon.com/docs/extensions/neon.md) and [How to size your compute](https://neon.com/docs/manage/computes.md).
+2. **Compute size.** A cache hit ratio below 99% for an OLTP workload, together with `working-set` reporting that the working set exceeds the Local File Cache, points at compute size, not code. See [Neon extension](https://neon.com/docs/extensions/neon.md) and [How to size your compute](https://neon.com/docs/manage/computes.md).
 3. **Sequential scans** on a large table that one of the top queries reads.
 4. **Data transfer.** A top query that returns many columns or rows goes to [Egress optimization](egress-optimization.md).
 5. **Idle cost.** Scale to zero disabled, or a long suspend timeout, on a branch with little traffic.

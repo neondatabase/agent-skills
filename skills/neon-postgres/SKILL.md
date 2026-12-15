@@ -195,9 +195,15 @@ The MCP `explain_sql_statement` tool can produce a standard plan but does not ex
 
 Because `ANALYZE` executes the statement, use it only when execution is safe; do not run it autonomously for mutating SQL. Compare cold- and warm-cache runs carefully because the first execution can populate the cache and materially change later results.
 
-### Performance and Cost Audit
+### Performance Workflow
 
-When the user asks why the database is slow or expensive, or what to optimize, read [Performance and cost audit](references/performance-audit.md) before reading application code. Collect metrics first, investigate only what they flag, and test every change on an expiring branch before recommending it.
+1. Reproduce the symptom and note its time window.
+2. Run the smallest relevant `inspect` checks from the table above.
+3. Identify a specific query before changing schema or compute. Use MCP `explain_sql_statement` for a standard plan, or the Neon-specific `EXPLAIN` above when LFC or prefetch behavior matters.
+4. If the bottleneck is query shape, indexing, schema, locking, or vacuum behavior, load `postgres-best-practices` and carry forward the inspection results and query plan. Keep Neon compute, cache, connection, and platform decisions in this skill.
+5. Re-run the same check and workload to verify the change.
+
+For a full review of why the database is slow or expensive, or what to optimize, read [Performance and cost audit](references/performance-audit.md) before reading application code.
 
 Use MCP `list_slow_queries` instead of `inspect_database` when the user specifically needs queries ranked by average execution time with a custom threshold and limit. Outside the explicit `EXPLAIN` case above, use `run_sql` only for read-only diagnostic SQL when the predefined checks do not answer the question.
 
