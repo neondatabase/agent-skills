@@ -207,7 +207,15 @@ Use MCP `list_slow_queries` instead of `inspect_database` when the user specific
 
 ### Postgres logs
 
-`neon logs` and MCP `query_logs` do not return Postgres server logs yet: source `pg_endpoint` returns no records, so an empty result does not mean there were no errors. Postgres logs reach the user only through the Datadog, OpenTelemetry, or Grafana Cloud export on the Scale plan ([what's exported](https://neon.com/docs/reference/metrics-logs.md); setup: [OpenTelemetry](https://neon.com/docs/guides/opentelemetry.md), [Datadog](https://neon.com/docs/guides/datadog.md), [Grafana Cloud](https://neon.com/docs/guides/grafana-cloud.md)).
+Postgres compute logs are available through `neon logs` and MCP `query_logs` for projects with Postgres log collection enabled. Select `pg_endpoint` and the branch you intend to inspect:
+
+```bash
+neon logs query --branch production --source pg_endpoint --since 1h
+```
+
+Availability varies by project and log class. An empty result does not establish that there were no errors: check the branch, time window, filters, and log availability. For the `log_source="postgres"` metadata filter, Loki queries, and response formats, see the parent `neon` skill's [log reference](https://neon.com/docs/ai/skills/neon/references/logs-loki.md).
+
+For Postgres log export, see [what's exported](https://neon.com/docs/reference/metrics-logs.md) and the Scale plan integrations: [OpenTelemetry](https://neon.com/docs/guides/opentelemetry.md), [Datadog](https://neon.com/docs/guides/datadog.md), and [Grafana Cloud](https://neon.com/docs/guides/grafana-cloud.md).
 
 ## Computes
 
