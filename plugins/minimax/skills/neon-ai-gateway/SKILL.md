@@ -65,7 +65,9 @@ The AI Gateway is available on every Neon plan, including Free, and draws down p
 
 ### Enabling the gateway: credits and model access
 
-On a claimed project, `neon env pull` writes `NEON_AI_GATEWAY_BASE_URL` and `NEON_AI_GATEWAY_TOKEN` if there's no `neon.ts` or it sets `aiGateway: true`. If `neon.ts` omits `aiGateway`, a plain pull only refreshes existing Gateway values. Run `neon env pull --service ai-gateway` to add them to a fresh env file. Setting `aiGateway: false` disables the refresh.
+On a claimed project, `neon env pull` writes `NEON_AI_GATEWAY_BASE_URL` and `NEON_AI_GATEWAY_TOKEN` if there's no `neon.ts` or it sets `aiGateway: true`. If `neon.ts` omits `aiGateway`, a plain pull only refreshes existing Gateway values. Setting `aiGateway: false` disables the refresh.
+
+To add missing values to one file, run `neon env pull --service ai-gateway --file <app-env-file>` with the path your app loads, relative to the current directory. `--service` ignores `neon.ts`, including `envFiles`.
 
 Whether the account can serve a model is decided per request:
 
@@ -100,11 +102,11 @@ neon config plan     # dry-run diff of what apply would change
 neon config apply    # enable the gateway on the branch  (neon deploy is an alias)
 ```
 
-The gateway is **branch-scoped**: each branch gets its own gateway host. When a `neon.ts` is present, `neon checkout` applies the policy as it _creates_ a branch, so a fresh preview/CI branch comes up with the gateway already enabled. Checking out an _existing_ branch doesn't reconcile it — run `neon deploy` to apply changes. When `neon.ts` declares `aiGateway`, provisioning (`config apply` / `deploy`), `link`, and `checkout` also pull the branch's gateway credentials into your local env file (`.env` if it exists, otherwise `.env.local`), so local runs hit the same branch gateway as the deployed function (no manual `env pull` needed).
+The gateway is **branch-scoped**: each branch gets its own gateway host. When a `neon.ts` is present, `neon checkout` applies the policy as it _creates_ a branch, so a fresh preview/CI branch comes up with the gateway already enabled. Checking out an _existing_ branch doesn't reconcile it — run `neon deploy` to apply changes. With `aiGateway: true`, `deploy`, `link`, and `checkout` also pull the branch's Gateway credentials into the configured `envFiles` or the default env file.
 
 ## Environment Variables
 
-When `aiGateway` is enabled, Neon injects the gateway credentials as **Neon-branded** env vars. Inside a deployed Neon Function these are injected automatically; locally, `neon env pull` writes them to `.env`/`.env.local` (or use `neon-env run -- <cmd>` to inject at runtime without a file):
+Neon injects these variables into deployed Neon Functions automatically. Locally, set `aiGateway: true` in `neon.ts` for `neon env pull` to write them to your configured `envFiles` or for `neon-env run -- <cmd>` to inject them at runtime:
 
 | Variable                   | Meaning                                                                                                                             |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -317,7 +319,7 @@ curl "$NEON_AI_GATEWAY_BASE_URL/v1/models" \
 
 **Getting the credentials for the request.** Both values come from the same branch-scoped Neon credential the gateway uses everywhere else — you never manage a provider key:
 
-- **Provision via `neon.ts` (recommended).** Enable `aiGateway` in `neon.ts` and run `neon deploy` (or `neon config apply`). Provisioning, `neon link`, and `neon checkout` pull `NEON_AI_GATEWAY_TOKEN` + `NEON_AI_GATEWAY_BASE_URL` into your local env file (`.env` if it exists, otherwise `.env.local`); inside a deployed Neon Function they're injected automatically. See **Setup** and **Environment Variables** above.
+- **Provision via `neon.ts` (recommended).** Set `aiGateway: true` in `neon.ts` and run `neon deploy` (or `neon config apply`). See [Environment Variables](#environment-variables).
 - **Inject at runtime.** With `aiGateway: true` in `neon.ts`, `neon-env run -- <cmd>` injects both variables without writing a file.
 - **Provision via the Console UI.** Enable the AI Gateway on the branch in the Neon Console and copy the branch's gateway base URL and a Neon credential (token) from the project's connection/credentials view.
 
