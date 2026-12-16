@@ -1,6 +1,6 @@
 # Logs: CLI, Loki, and SDK pagination
 
-Neon exposes branch-scoped logs. Postgres and PgBouncer logs arrive only on projects with Postgres telemetry enabled; the `neon-postgres` skill covers turning it on. Logs are available in `aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, and `aws-ap-southeast-1`. A branch that can't serve logs at all answers `404` with `reason: telemetry_not_enabled` (the message says whether it's the wrong region or a branch not collecting telemetry yet), versus a `200` empty result when the branch is enabled but has no records in the window; an unknown branch answers `reason: branch_not_found`.
+Neon exposes branch-scoped logs. Logs are available in `aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, and `aws-ap-southeast-1`. A branch that can't serve logs at all answers `404` with `reason: telemetry_not_enabled` (the message says whether it's the wrong region or a branch not collecting telemetry yet), versus a `200` empty result when the branch is enabled but has no records in the window; an unknown branch answers `reason: branch_not_found`.
 
 Use Neon CLI 3.1 or newer first. **Decide which branch you are querying.** Without `--branch`, the CLI uses the branch pinned in `.neon`, or the project's default branch when the workspace isn't linked. A deployed function or bucket usually lives on a different branch than the one checked out for development, so an empty result is more often the wrong branch than a missing log.
 
@@ -12,7 +12,7 @@ neon logs fields
 neon logs field-values service_name --since 1h
 ```
 
-`--source pg_endpoint` returns Postgres and PgBouncer records. An empty `pg_endpoint` result does not mean there were no errors, and with Postgres telemetry off it is always empty. The window defaults to 1h on `query` and 6h on `field-values`, and cannot exceed 7d on either. If Neon reports `--minimum-severity` as unsupported on a branch, use `--severity-text` instead (an exact, case-sensitive match, e.g. `ERROR`); severities vary by source, so confirm what a branch carries with `neon logs field-values severity_text`. Run `neon logs --help` for the full filter and pagination interface.
+`--source pg_endpoint` returns Postgres and PgBouncer records. An empty `pg_endpoint` result does not mean there were no errors, and with Postgres telemetry off it is always empty; the `neon-postgres` skill covers turning it on. The window defaults to 1h on `query` and 6h on `field-values`, and cannot exceed 7d on either. If Neon reports `--minimum-severity` as unsupported on a branch, use `--severity-text` instead (an exact, case-sensitive match, e.g. `ERROR`); severities vary by source, so confirm what a branch carries with `neon logs field-values severity_text`. Run `neon logs --help` for the full filter and pagination interface.
 
 `--logql` replaces the structured filters with a raw log query, which also accepts string metadata filters; `log_source` selects `postgres` or `pgbouncer`. Its stream label is `entity_type`, not `source`:
 
