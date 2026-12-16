@@ -14,7 +14,7 @@ description: >-
   "MCP server", "cron", "scheduled function", "object storage trigger",
   "on upload", "function that won't time out", "function logs",
   "Neon Functions", "Neon Compute", "DDoS protection", "rate limiting", and
-  "production hardening". For live UIs over database rows, use neon-realtime.
+  "production hardening". Don't use for live UIs over database rows; use neon-realtime.
 metadata:
   parent: neon
   source: https://github.com/neondatabase/agent-skills/tree/main/skills/neon-functions
