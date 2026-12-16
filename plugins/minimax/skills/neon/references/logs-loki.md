@@ -65,7 +65,7 @@ sum by (<labels>) (count_over_time(<supported log query>[<duration>]))
 Grouping labels are limited to `service_name`, `severity_text`, `scope_name`, `entity_type`, `level`, and `detected_level`. For example:
 
 ```bash
-neon logs loki 'sum by (severity_text) (count_over_time({entity_type="pg_endpoint"} | log_source="postgres"[5m]))' --branch production --since 1h
+neon logs loki 'sum by (severity_text) (count_over_time({entity_type="pg_endpoint"} | log_source="postgres"[1m]))' --branch production --since 1h
 ```
 
 A histogram response has `data.resultType: "matrix"`. Each result has a `metric` label set and `values` pairs of `[timestamp, count]`: timestamps are numeric Unix seconds, and counts are strings. Log-query responses instead have `resultType: "streams"` and nanosecond timestamp strings.

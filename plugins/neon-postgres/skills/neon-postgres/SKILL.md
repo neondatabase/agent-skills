@@ -207,15 +207,11 @@ Use MCP `list_slow_queries` instead of `inspect_database` when the user specific
 
 ### Postgres logs
 
-Postgres compute logs are available through `neon logs` and MCP `query_logs` for projects with Postgres log collection enabled. Select `pg_endpoint` and the branch you intend to inspect:
+On projects with Postgres telemetry enabled, Postgres and PgBouncer logs are branch logs. `neon logs query --source pg_endpoint` returns both; with `neon logs loki`, select one with `{entity_type="pg_endpoint"} | log_source="postgres"` or `log_source="pgbouncer"`. An empty `pg_endpoint` result does not mean there were no errors, and with telemetry off it is always empty. Turn telemetry on under the project's Settings > Postgres, or set `settings.postgres_telemetry_enabled` in a project update. Turning it on or off restarts all of the project's computes, so ask first. Flags, MCP tools, and the Loki API are in the parent `neon` skill's [logs reference](https://neon.com/docs/ai/skills/neon/references/logs-loki.md). The Scale plan exports Postgres logs through the [Datadog](https://neon.com/docs/guides/datadog.md), [Grafana Cloud](https://neon.com/docs/guides/grafana-cloud.md), and [OpenTelemetry](https://neon.com/docs/guides/opentelemetry.md) integrations.
 
-```bash
-neon logs query --branch production --source pg_endpoint --since 1h
-```
+To count records by severity, use `sum by (severity_text) (count_over_time({entity_type="pg_endpoint"} | log_source="postgres"[1m]))` with an interval of about 1/60 of the window: `[1m]` for the default `1h`, `[30m]` for `--since 24h`. Much shorter intervals can miss records, and much longer ones can fail with `volume work limit`. Points overlap, so read the trend from them rather than adding them up.
 
-Availability varies by project and log class. An empty result does not establish that there were no errors: check the branch, time window, filters, and log availability. For the `log_source="postgres"` metadata filter, Loki queries, and response formats, see the parent `neon` skill's [log reference](https://neon.com/docs/ai/skills/neon/references/logs-loki.md).
-
-For Postgres log export, see [what's exported](https://neon.com/docs/reference/metrics-logs.md) and the Scale plan integrations: [OpenTelemetry](https://neon.com/docs/guides/opentelemetry.md), [Datadog](https://neon.com/docs/guides/datadog.md), and [Grafana Cloud](https://neon.com/docs/guides/grafana-cloud.md).
+By default Postgres logs warnings and errors (without the SQL statement), connections, disconnections, checkpoints, autovacuum runs over 1 second, and temp files of 1 GB or more. Slow queries are logged only after `log_min_duration_statement` is set in the compute's `pg_settings` through the endpoint API. Those lines include literal values, so ask first ([what's logged](https://neon.com/docs/reference/metrics-logs.md#postgres-logs)). Query Postgres and PgBouncer metrics with PromQL through the API, using the branch ID rather than its name: `neon api /projects/<project-id>/branches/<branch-id>/prometheus/api/v1/query_range --api-host https://console.neon.tech/telemetry/v1 -Q query=<promql> -Q start=<rfc3339> -Q end=<rfc3339> -Q step=<seconds>`. The same base's `label/__name__/values` lists the metric names.
 
 ## Computes
 
