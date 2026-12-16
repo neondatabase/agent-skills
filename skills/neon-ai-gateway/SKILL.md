@@ -63,8 +63,10 @@ The AI Gateway is credential-gated rather than a provisioning step. On every pla
 
 - Check the branch's `GET /v1/models` for `enabled: true`. The gateway omits Claude, GPT and Gemini models blocked by the organization's billing country. An absent ID alone doesn't tell you why.
 - On HTTP 403, parse the JSON response body and check `body.error?.unavailable_reason ?? body.unavailable_reason`. With `@neon/ai-sdk-provider`, parse `APICallError.responseBody` when present. The SDK's parsed chat error data drops the reason.
-  - `billing_country_required`: Add or correct the billing address under **Billing** in the Neon Console. Trial, sponsored and Vercel, AWS or Azure Marketplace organizations need to contact Neon support with their organization ID.
-  - `region_restricted`: If the address is correct, choose an enabled open-weight chat model such as Gemma or Qwen. With direct HTTP or plain SDKs, use `/v1/chat/completions` (OpenAI SDK: `/v1` base URL and `client.chat.completions.create()`). The Neon AI SDK provider routes automatically.
+  - `billing_country_required` (missing billing country) or `region_restricted` (model unavailable in that country): For chat, use an enabled open-weight model such as Gemma or Qwen on `/v1/chat/completions`. Use its ID in the [plain SDK Chat Completions example](#use-with-plain-sdks-lower-level). Free organizations with credits can do this immediately, even without a billing address.
+    - On Free without a card, an admin can enter the billing address at checkout under **Billing** > **AI gateway credits** > **Add a card**.
+    - To correct an existing address, use **Billing** > **Payment info** > **Billing Info** > **Edit** where available.
+    - Trial, sponsored and Vercel, AWS or Azure Marketplace organizations should contact Neon support with their organization ID.
   - `paid_plan_required`: Check [who can buy credits](https://neon.com/docs/ai-gateway/prepaid-credits#who-can-buy-credits). Only admins of organizations billed directly by card can buy credits through `recovery_url`.
 
 ## Setup
