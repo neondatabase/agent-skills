@@ -141,11 +141,13 @@ For guidance on agent platforms that provision and operate Lakebase Postgres on 
 
 ### Installing and Updating Skills
 
-Install a missing skill with `neon skills -s <skill-name>`. For every new session, run `neon skills status` and update outdated skills with `neon skills update -y`. **Before you install or update skills, read [Installing the Right Skill](references/getting-started.md#installing-the-right-skill).**
+Install a missing skill with `neon skills -s <skill-name>`. For every new session, run `neon skills status` and update outdated skills with `neon skills update -y`. Skip this for skills that came from a plugin. If the plugin is outdated, suggest that the user update it. **Before you install or update skills, read [Installing the Right Skill](references/getting-started.md#installing-the-right-skill).**
 
 ## Getting Started with Neon
 
 **Prefer the CLI over the MCP server** unless the user instructs otherwise, the CLI is unavailable or blocked in your environment, or it is not authenticated, since it provides more capabilities, including deploying Neon Functions.
+
+Before installing the Neon CLI globally, modifying agent MCP/skills configs, or deleting a project, show the user the exact command (and target project ID) and wait for explicit confirmation. Do not pass `-y` or `--yes` until they confirm, unless the user already told you to run without asking, such as an unattended or CI run.
 
 ### Check the CLI, then credentials
 
