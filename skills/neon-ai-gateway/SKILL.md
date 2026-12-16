@@ -294,7 +294,7 @@ The Anthropic SDK and google-genai work the same way for native provider feature
 
 Use a model's catalog ID directly in the `model` field — e.g. `claude-sonnet-4-6`, `gpt-5-mini`, `gemini-3-flash`. No provider prefix is needed. To look up the exact identifiers the gateway serves, which underlying model each maps to, and their context windows, pricing, and capabilities, use any of:
 
-- **[models.dev](https://models.dev/providers/neon)** lists model IDs and capabilities across Neon. Check branch access with `/v1/models`.
+- **[models.dev](https://models.dev/providers/neon)** lists model IDs and capabilities across Neon.
 - **Models doc:** see Further Reading.
 
 ## List Available Models at Runtime (`/v1/models`)
