@@ -1,6 +1,6 @@
 # Logs: CLI, Loki, and SDK pagination
 
-Neon exposes branch-scoped logs for Neon Functions, Object Storage, and Postgres computes. Postgres and PgBouncer logs arrive only on projects with Postgres telemetry enabled; the `neon-postgres` skill covers turning it on. Logs are available in `aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, and `aws-ap-southeast-1`. A branch that can't serve logs at all answers `404` with `reason: telemetry_not_enabled` (the message says whether it's the wrong region or a branch not collecting telemetry yet), versus a `200` empty result when the branch is enabled but has no records in the window; an unknown branch answers `reason: branch_not_found`.
+Neon exposes branch-scoped logs. Postgres and PgBouncer logs arrive only on projects with Postgres telemetry enabled; the `neon-postgres` skill covers turning it on. Logs are available in `aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, and `aws-ap-southeast-1`. A branch that can't serve logs at all answers `404` with `reason: telemetry_not_enabled` (the message says whether it's the wrong region or a branch not collecting telemetry yet), versus a `200` empty result when the branch is enabled but has no records in the window; an unknown branch answers `reason: branch_not_found`.
 
 Use Neon CLI 3.1 or newer first. **Decide which branch you are querying.** Without `--branch`, the CLI uses the branch pinned in `.neon`, or the project's default branch when the workspace isn't linked. A deployed function or bucket usually lives on a different branch than the one checked out for development, so an empty result is more often the wrong branch than a missing log.
 
@@ -14,7 +14,7 @@ neon logs field-values service_name --since 1h
 
 `--source pg_endpoint` returns Postgres and PgBouncer records. An empty `pg_endpoint` result does not mean there were no errors, and with Postgres telemetry off it is always empty. The window defaults to 1h on `query` and 6h on `field-values`, and cannot exceed 7d on either. If Neon reports `--minimum-severity` as unsupported on a branch, use `--severity-text` instead (an exact, case-sensitive match, e.g. `ERROR`); severities vary by source, so confirm what a branch carries with `neon logs field-values severity_text`. Run `neon logs --help` for the full filter and pagination interface.
 
-`--logql` replaces the structured filters with a raw stream selector, line filters, and string metadata filters. Its stream label is `entity_type`, not `source`, and `log_source` separates Postgres from PgBouncer records:
+`--logql` replaces the structured filters with a raw log query, which also accepts string metadata filters; `log_source` selects `postgres` or `pgbouncer`. Its stream label is `entity_type`, not `source`:
 
 ```bash
 neon logs query --since 1h --logql '{entity_type="function"} |= "timeout"'
@@ -47,10 +47,10 @@ The available endpoints are:
 - `GET /api/v1/labels`
 - `GET /api/v1/label/{name}/values`
 
-This is a read-only Loki-compatible subset, not a push endpoint or complete Loki deployment. `query_range` supports LogQL stream selectors, line filters, and string metadata filters, plus `since` or `start`/`end`, `limit`, and `direction`. Its one metric form counts records per label, and returns a `matrix` instead of `streams`:
+`query_range` takes `since` or `start`/`end`, `limit`, and `direction`, and accepts string metadata filters and one metric form, which returns a `matrix`:
 
 ```bash
-neon logs loki 'sum by (severity_text) (count_over_time({entity_type="function"}[1m]))' --since 1h
+neon logs loki 'sum by (severity_text) (count_over_time({entity_type="pg_endpoint"} | log_source="postgres"[1m]))' --since 1h
 ```
 
 Use an interval of about 1/60 of the window (`[1m]` for `1h`, `[30m]` for `24h`): much shorter intervals can miss records, and much longer ones can fail with `volume work limit`. Points overlap, so read the trend from them rather than adding them up.
