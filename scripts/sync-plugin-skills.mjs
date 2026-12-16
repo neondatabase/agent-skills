@@ -2,7 +2,7 @@
 
 // Vendors real copies of the mapped skills from the top-level `skills/`
 // (the source of truth) into each plugin's `skills/` directory, plus any
-// top-level directories listed in PLUGIN_DIRS (such as `assets/`). Plugins are
+// top-level files or directories listed in PLUGIN_PATHS (such as a logo). Plugins are
 // distributed as git repositories, and consumers (Cursor, Claude) reject or
 // ignore symlinks that escape the plugin root, so the copies must be real
 // files committed to the repo.
@@ -25,11 +25,11 @@ const PLUGIN_SKILLS = {
   "neon-postgres": "*",
 };
 
-// Other top-level directories each plugin vendors whole, keyed by plugin
-// directory name. plugins/antigravity is the clean package Antigravity
-// installs, so it gets the logos its manifest points at.
-const PLUGIN_DIRS = {
-  antigravity: ["assets"],
+// Other files or directories each plugin vendors, keyed by plugin directory
+// name. plugins/antigravity is the clean package Antigravity installs, so it
+// gets only the logo its manifest points at.
+const PLUGIN_PATHS = {
+  antigravity: ["assets/neon-logomark-dark.svg"],
 };
 
 // Client manifests that list each vendored skill by path, keyed by plugin
@@ -262,15 +262,22 @@ async function main() {
     }
   }
 
-  for (const [plugin, dirs] of Object.entries(PLUGIN_DIRS)) {
-    for (const dir of dirs) {
-      const srcDir = path.join(repoRoot, dir);
-      const destDir = path.join(pluginsRoot, plugin, dir);
+  for (const [plugin, entries] of Object.entries(PLUGIN_PATHS)) {
+    for (const entry of entries) {
+      const src = path.join(repoRoot, entry);
+      const dest = path.join(pluginsRoot, plugin, entry);
+      const label = `plugins/${plugin}/${entry}`;
       if (checkMode) {
-        await compareSkill(srcDir, destDir, `plugins/${plugin}/${dir}`);
+        if ((await fs.stat(src)).isDirectory()) {
+          await compareSkill(src, dest, label);
+        } else if (!(await pathExists(dest))) {
+          fail(`Missing vendored file: ${label} (run "npm run sync:plugins")`);
+        } else if (!(await fs.readFile(src)).equals(await fs.readFile(dest))) {
+          fail(`${label}: content differs from source`);
+        }
       } else {
-        await copySkill(srcDir, destDir);
-        process.stderr.write(`Synced ${dir} -> plugins/${plugin}/${dir}\n`);
+        await copySkill(src, dest);
+        process.stderr.write(`Synced ${entry} -> ${label}\n`);
       }
     }
   }
