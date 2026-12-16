@@ -62,9 +62,10 @@ AI Gateway is available on every plan, including Free, in `aws-us-east-2`, `aws-
 The AI Gateway is credential-gated rather than a provisioning step. On every plan, `neon env pull` resolves the branch credential and writes `NEON_AI_GATEWAY_BASE_URL` and `NEON_AI_GATEWAY_TOKEN` when `neon.ts` declares `aiGateway` or there is no `neon.ts`. With `aiGateway` declared, `neon config apply` / `deploy`, `neon link`, and `neon checkout` write them too. Whether the account can serve a model is decided per request:
 
 - Check the branch's `GET /v1/models` for `enabled: true`. The gateway omits Claude, GPT and Gemini models blocked by the organization's billing country. An absent ID alone doesn't tell you why.
-- On HTTP 403, check `error.unavailable_reason`. For `billing_country_required`, add a billing address. For `region_restricted`, choose an enabled open-weight model such as Gemma or Qwen if the address is correct. Open-weight models have no billing-country restriction.
-- To add or correct an address, use **Billing** in the Neon Console. Trial, sponsored and Vercel, AWS or Azure Marketplace organizations need to contact Neon support with their organization ID.
-- For `paid_plan_required`, check [who can buy credits](https://neon.com/docs/ai-gateway/prepaid-credits#who-can-buy-credits). Only admins of organizations billed directly by card can buy credits through `recovery_url`.
+- On HTTP 403, parse the JSON response body and check `body.error?.unavailable_reason ?? body.unavailable_reason`. With `@neon/ai-sdk-provider`, parse `APICallError.responseBody` when present. The SDK's parsed chat error data drops the reason.
+  - `billing_country_required`: Add or correct the billing address under **Billing** in the Neon Console. Trial, sponsored and Vercel, AWS or Azure Marketplace organizations need to contact Neon support with their organization ID.
+  - `region_restricted`: If the address is correct, choose an enabled open-weight chat model such as Gemma or Qwen. With direct HTTP or plain SDKs, use `/v1/chat/completions` (OpenAI SDK: `/v1` base URL and `client.chat.completions.create()`). The Neon AI SDK provider routes automatically.
+  - `paid_plan_required`: Check [who can buy credits](https://neon.com/docs/ai-gateway/prepaid-credits#who-can-buy-credits). Only admins of organizations billed directly by card can buy credits through `recovery_url`.
 
 ## Setup
 
@@ -93,7 +94,7 @@ neon config plan     # dry-run diff of what apply would change
 neon config apply    # apply the policy and pull credentials (alias: neon deploy)
 ```
 
-Each branch has its own gateway host. Setting `aiGateway: true` in `neon.ts` requests credentials for that host. The gateway checks model access on each request.
+Each branch has its own gateway host. Setting `aiGateway: true` in `neon.ts` requests credentials for that host.
 
 ## Environment Variables
 
