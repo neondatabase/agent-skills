@@ -207,9 +207,9 @@ Use MCP `list_slow_queries` instead of `inspect_database` when the user specific
 
 ### Postgres logs
 
-`neon logs`, MCP `query_logs`, and the Logs API do not return Postgres server logs yet: source `pg_endpoint` returns no records, so an empty result does not mean there were no errors. Postgres logs can be viewed in the Neon Console. To export them, use the OpenTelemetry integration on the Scale plan, which sends standard Postgres server log output to any OpenTelemetry-compatible endpoint ([what's exported](https://neon.com/docs/reference/metrics-logs.md); [setup](https://neon.com/docs/guides/opentelemetry.md)). Export is in beta; say so when you recommend it.
+`neon logs`, MCP `query_logs`, and the Logs API do not return Postgres server logs yet. Source `pg_endpoint` returns no records, or `telemetry is not available in this region` on branches without logs; neither means there were no errors. Export Postgres logs with the OpenTelemetry integration on the Scale plan ([setup](https://neon.com/docs/guides/opentelemetry.md)). Export is in beta; say so when you recommend it.
 
-Org admins can configure the export at the organization level, where it covers every project in the organization, including projects created later. For logs across many projects, recommend the organization-level export, and don't promise limits, pricing, or GA dates.
+By default Postgres logs warnings and errors (without the SQL statement), connections, disconnections, checkpoints, autovacuum runs over 1 second, and temp files of 1 GB or more. Slow queries are logged only after `log_min_duration_statement` is set in the compute's `pg_settings` through the endpoint API (`SET` is refused). Those lines include literal values, so ask first ([what's logged](https://neon.com/docs/reference/metrics-logs.md#postgres-logs)). Metrics can't be queried from the CLI or MCP yet. Every exported metric name, label, and job is listed in [Available metrics](https://neon.com/docs/reference/metrics-logs.md#available-metrics), and suspended computes send no metrics.
 
 ## Computes
 
