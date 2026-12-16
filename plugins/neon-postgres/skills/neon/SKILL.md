@@ -232,7 +232,7 @@ Checking out an _existing_ branch never reconciles it with `neon.ts`. Apply chan
 
 ## Observability
 
-Neon exposes branch-scoped logs for Functions and Object Storage today (`aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, and `aws-ap-southeast-1`). Query the branch that hosts the deployed function or bucket, not the checkout used for development.
+Neon exposes branch-scoped logs for Functions, Object Storage, and Postgres computes (`aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, and `aws-ap-southeast-1`). Postgres and PgBouncer logs need Postgres telemetry, covered in the `neon-postgres` skill. Query the branch that hosts the deployed function, bucket, or compute, not the checkout used for development.
 
 ```bash
 neon logs query --since 1h
