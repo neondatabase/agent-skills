@@ -183,7 +183,7 @@ If the Getting Started account check found credentials, use them. If those crede
 
 If the check found no credentials and nobody can finish a browser sign-in (an unattended run, or a command waits on `Awaiting authentication in web browser`), stop waiting and create the database with `npx neon@latest claim create`. It needs no Neon account, and the user claims the project later from the claim link; the next paragraph and its reference cover the flow. Use a Neon API key instead only when the user says they already have one; they set it as `NEON_API_KEY` in the session environment rather than pasting it into chat.
 
-If there is no Neon account yet, **read and follow [references/claimable-neon.md](https://neon.com/docs/ai/skills/neon/references/claimable-neon.md)** before creating anything. It has the create flow, the REST fallback when `neon claim` is missing, expiry times, which services need a claim first (`requires_claim`), and how to add Auth or the Data API. Do not run `neon init --agent` or `neon auth` on this path; those need a human Neon account. Report `project_expires_at` and any denied capabilities instead of retrying.
+If there is no Neon account yet, **read and follow [references/claimable-neon.md](references/claimable-neon.md)** before creating anything. It has the create flow, the REST fallback when `neon claim` is missing, expiry times, which services need a claim first (`requires_claim`), and how to add Auth or the Data API. Do not run `neon init --agent` or `neon auth` on this path; those need a human Neon account. Report `project_expires_at` and any denied capabilities instead of retrying.
 
 Requests for neon.new, Claimable Postgres, claimable.neon.tech, instant Postgres, or a no-signup database are the same path.
 
@@ -203,11 +203,11 @@ Pass `--env <file>` every time Function env reads `process.env`. `<file>` is the
 
 ### Function Triggers
 
-A Function Trigger POSTs to a Neon Function on a cron (`type: "schedule"`) or when an object is created in a bucket (`type: "storage_object_created"`). Same regions as Functions. Prefer a `triggers` map in `neon.ts` (the record key is the trigger name) and `neon deploy`. CLI, MCP, REST, inherited-trigger behavior, and parsers: [references/function-triggers.md](https://neon.com/docs/ai/skills/neon/references/function-triggers.md). Handler payload and Hono example: the `neon-functions` skill, `references/function-triggers.md`.
+A Function Trigger POSTs to a Neon Function on a cron (`type: "schedule"`) or when an object is created in a bucket (`type: "storage_object_created"`). Same regions as Functions. Prefer a `triggers` map in `neon.ts` (the record key is the trigger name) and `neon deploy`. CLI, MCP, REST, inherited-trigger behavior, and parsers: [references/function-triggers.md](references/function-triggers.md). Handler payload and Hono example: the `neon-functions` skill, `references/function-triggers.md`.
 
 ### Type-safe env vars with parseEnv
 
-`@neon/env`'s `parseEnv` returns a typed env object from your `neon.ts` config. Require a subset of keys when an app does not need every implied variable: [references/parse-env.md](https://neon.com/docs/ai/skills/neon/references/parse-env.md).
+`@neon/env`'s `parseEnv` returns a typed env object from your `neon.ts` config. Require a subset of keys when an app does not need every implied variable: [references/parse-env.md](references/parse-env.md).
 
 ## Branch-First Dev Flow
 
@@ -239,11 +239,11 @@ neon logs query --since 1h
 neon logs query --branch production --source function --minimum-severity error --since 6h
 ```
 
-CLI flags, LogQL, MCP fallback, Loki HTTP, Grafana URLs, and `@neon/sdk` pagination: [references/logs-loki.md](https://neon.com/docs/ai/skills/neon/references/logs-loki.md).
+CLI flags, LogQL, MCP fallback, Loki HTTP, Grafana URLs, and `@neon/sdk` pagination: [references/logs-loki.md](references/logs-loki.md).
 
 ## Manage Neon Resources
 
-Use [`@neon/sdk`](https://neon.com/docs/ai/skills/neon/references/sdk.md) to manage projects, branches, and snapshots from TypeScript. New code should prefer it over `@neondatabase/api-client`.
+Use [`@neon/sdk`](references/sdk.md) to manage projects, branches, and snapshots from TypeScript. New code should prefer it over `@neondatabase/api-client`.
 
 ### Neon for (Agentic) Platforms
 
