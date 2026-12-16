@@ -35,7 +35,7 @@ neon inspect db stalled-queries
 neon postgres computes list           # min and max compute size, scale-to-zero timeout
 ```
 
-If the user exports Postgres logs through the OpenTelemetry integration, ask for error, autovacuum, and temp-file entries from the same window. Slow-query entries exist only if `log_min_duration_statement` is set on the compute. `neon logs` and MCP `query_logs` do not return Postgres logs.
+Read error, autovacuum, and temp-file entries from the same window with `neon logs query --source pg_endpoint` where Postgres log collection is enabled; otherwise ask for them from the user's OpenTelemetry export. Slow-query entries exist only if `log_min_duration_statement` is set on the compute.
 
 ## 3. Stop on blockers
 
