@@ -203,7 +203,7 @@ Because `ANALYZE` executes the statement, use it only when execution is safe; do
 4. If the bottleneck is query shape, indexing, schema, locking, or vacuum behavior, load `postgres-best-practices` and carry forward the inspection results and query plan. Keep Neon compute, cache, connection, and platform decisions in this skill.
 5. Re-run the same check and workload to verify the change.
 
-For a full review of why the database is slow or expensive, or what to optimize, read [Performance and cost audit](references/performance-audit.md) before reading application code.
+For a full review of why the database is slow or expensive, or what to optimize, read [Performance and cost audit](references/performance-audit.md) before reading application code. To find what Postgres logged during an incident or time window, read [Postgres log triage](references/log-triage.md).
 
 Use MCP `list_slow_queries` instead of `inspect_database` when the user specifically needs queries ranked by average execution time with a custom threshold and limit. Outside the explicit `EXPLAIN` case above, use `run_sql` only for read-only diagnostic SQL when the predefined checks do not answer the question.
 

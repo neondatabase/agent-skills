@@ -35,7 +35,7 @@ neon inspect db stalled-queries
 neon postgres computes list           # min and max compute size, scale-to-zero timeout
 ```
 
-Read error, autovacuum, and temp-file entries from the same window with `neon logs query --source pg_endpoint` where Postgres log collection is enabled; otherwise ask for them from the user's OpenTelemetry export. Slow-query entries exist only if `log_min_duration_statement` is set on the compute.
+Read error, autovacuum, and temp-file entries from the same window with `neon logs query --source pg_endpoint` where Postgres telemetry is enabled; otherwise ask for them from the user's OpenTelemetry export. Slow-query entries exist only if `log_min_duration_statement` is set on the compute.
 
 ## 3. Stop on blockers
 
