@@ -27,9 +27,9 @@ const PLUGIN_SKILLS = {
 
 // Other files or directories each plugin vendors, keyed by plugin directory
 // name. plugins/antigravity is the clean package Antigravity installs, so it
-// gets only the logo its manifest points at.
+// gets only the logo its manifest points at and the license.
 const PLUGIN_PATHS = {
-  antigravity: ["assets/neon-logomark-dark.svg"],
+  antigravity: ["assets/neon-logomark-dark.svg", "LICENSE"],
 };
 
 // Client manifests that list each vendored skill by path, keyed by plugin
