@@ -14,7 +14,7 @@ description: >-
   "MCP server", "cron", "scheduled function", "object storage trigger",
   "on upload", "function that won't time out", "function logs",
   "Neon Functions", "Neon Compute", "DDoS protection", "rate limiting", and
-  "production hardening". For live UIs over database rows, use neon-realtime.
+  "production hardening". Don't use for live UIs over database rows; use neon-realtime.
 metadata:
   parent: neon
   source: https://github.com/neondatabase/agent-skills/tree/main/skills/neon-functions
@@ -224,8 +224,8 @@ Functions is one of the two sources branch logs cover today, alongside Object St
 
 A function is a long-lived Node.js process running a web-standard request/response handler, so standard Node integration SDKs work unchanged. Initialize them once at module load, gated on an env var so local dev and unconfigured branches stay a no-op, and pass secrets via `--env` or `neon.ts` `env`.
 
-- **Sentry** — error monitoring across the HTTP framework, the function runtime, and an agent's own caught/fallback failures (the long-running case Functions target): see [references/sentry.md](https://neon.com/docs/ai/skills/neon-functions/references/sentry.md).
-- **Mastra Studio (Mastra Cloud)** — run a Mastra agent on a function and ship its traces to a Studio project for observability: see [references/mastra-studio.md](https://neon.com/docs/ai/skills/neon-functions/references/mastra-studio.md).
+- **Sentry** — error monitoring across the HTTP framework, the function runtime, and an agent's own caught/fallback failures (the long-running case Functions target): see [references/sentry.md](references/sentry.md).
+- **Mastra Studio (Mastra Cloud)** — run a Mastra agent on a function and ship its traces to a Studio project for observability: see [references/mastra-studio.md](references/mastra-studio.md).
 
 ## Neon Documentation
 

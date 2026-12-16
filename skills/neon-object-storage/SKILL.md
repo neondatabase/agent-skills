@@ -12,7 +12,8 @@ description: >-
   storage", "file storage", "store uploads/images/files", "S3-compatible
   storage", "presigned URL", "where do I put files", "storage logs",
   "bucket logs", "CDN in front of object storage", "Neon Object Storage",
-  "Neon Storage", and "storage that branches with my database".
+  "Neon Storage", and "storage that branches with my database". Don't use
+  for storage providers outside Neon.
 metadata:
   parent: neon
   source: https://github.com/neondatabase/agent-skills/tree/main/skills/neon-object-storage
