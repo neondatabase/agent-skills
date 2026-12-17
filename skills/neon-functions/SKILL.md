@@ -32,9 +32,7 @@ Each Function runs on a Neon branch at its own public HTTPS URL. On branches wit
 
 Use a Function for a new Node.js backend on Neon, even for a single short request. One Function can serve several routes with shared middleware. Keep the frontend on its web host.
 
-- For scheduled work or upload processing, use [Function Triggers](#function-triggers).
-- For one-way progress updates, use [SSE](#server-sent-events-sse). For two-way communication, use [WebSockets](#websocket-servers).
-- Use `waitUntil` only for best-effort work after the response. Commit required writes before responding or enqueue them for durable delivery.
+Use `waitUntil` only for best-effort work after the response. Commit required writes before responding or enqueue them for durable delivery.
 
 ## Availability
 
@@ -132,11 +130,11 @@ The `functions` block is part of `neon.ts`, Neon's infrastructure-as-code file (
 
 ## Environment Variables
 
-Neon injects `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED` (direct), `NEON_BRANCH`, `NEON_BRANCH_ID`, `NEON_FUNCTION_HOST_SUFFIX`, and the variables of other services on the branch (Auth, Data API, Object Storage, AI Gateway). Don't declare or pass them. Declare your own secrets in `neon.ts` as shown in [Develop Locally and Deploy](#develop-locally-and-deploy). **Before you add or change a Function secret, read [references/environment-variables.md](references/environment-variables.md)** for the full variable table, what each `required` value does per branch and in `neon dev`, `onUndefined: "skip"`, minimum versions, and limits.
+Neon injects branch variables and credentials for enabled services (Postgres, Auth, Data API, Object Storage, AI Gateway). Declare your own secrets and any Realtime sealing secret in `neon.ts`. **Before you add or change a Function secret, read [references/environment-variables.md](references/environment-variables.md)** for the variable table and how required values resolve per branch and in `neon dev`.
 
 ## How to get the function URL
 
-Each branch has its own URL: `https://<NEON_BRANCH_ID>-<slug><NEON_FUNCTION_HOST_SUFFIX>`. Run `neon functions get <slug>` (`invocation_url`), or in server code call `functionBaseUrl(slug)` from `@neon/env` 2.0.0 or later. **Before you call a function by URL from code, read [the function URL section](references/environment-variables.md#how-to-get-the-function-url).**
+In server code, call `functionBaseUrl(slug)` from `@neon/env`. **Before you call a function by URL from code, read [the function URL section](references/environment-variables.md#how-to-get-the-function-url).**
 
 ## Connecting to Postgres
 

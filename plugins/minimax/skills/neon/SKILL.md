@@ -85,7 +85,7 @@ New projects are created in AWS regions. Prefer pooled `DATABASE_URL` for applic
 | Existing Better Auth, Clerk, Supabase Auth, or another working IdP | Keep it. `neon-auth` only if they ask to migrate |
 | User asked to migrate from Supabase Auth | `neon-auth` (Managed Better Auth; keep `SupabaseAuthAdapter()` call shapes) |
 | Files, uploads, blobs (no existing object store) | Object Storage |
-| New backend, webhooks, cron, upload processing, custom WebSocket or SSE push, long-running agents | `neon-functions` |
+| New Node.js backend, webhooks, cron, upload processing, custom WebSocket or SSE push, long-running agents | `neon-functions` |
 | MCP server | `neon-functions`, unless the user asks to deploy it elsewhere |
 | Live queries for realtime, reactive apps and agents; optimistic mutations | `neon-realtime` (`preview.realtime` in `neon.ts`) |
 | LLM calls | AI Gateway |
