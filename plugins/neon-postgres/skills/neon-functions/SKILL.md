@@ -132,6 +132,10 @@ Create the `pg` pool at module scope (reused across requests on the same isolate
 
 `parseEnv(config)` requires _every_ variable the config implies. To validate only some keys, such as just `DATABASE_URL`, see [Validate only the variables a function needs](references/environment-variables.md#validate-only-the-variables-a-function-needs).
 
+## Function templates
+
+For common tasks such as handling webhooks, processing uploads, or sending scheduled reports, the [Neon Function Registry](https://neon.com/functions/templates) offers starting points. Run `neon functions templates list` (CLI 8.11.0+) or browse the [live catalog](https://neon.com/functions/registry/registry.json). Read the template's README to check requirements, then use its code as a reference or [add it to your project](https://neon.com/docs/compute/functions/templates.md).
+
 ## Develop Locally and Deploy
 
 ```bash
