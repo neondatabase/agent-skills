@@ -333,12 +333,12 @@ Running migrations, dumps, or replication over the pooled connection can fail, a
 
 ### Least-privilege Postgres roles
 
-Neon runs standard Postgres (roles, grants, RLS, locks, and transactions work normally) with these platform boundaries:
+Standard Postgres semantics apply, with these exceptions:
 
-- **No OS or true `superuser`:** Console, CLI, and API roles inherit `neon_superuser`, which cannot be altered or own databases. For a restricted role, run `neon roles create --name app_user --access read_write` (or `read_only`, CLI 8.18+; older versions ignore `--access`). For custom grants: `CREATE ROLE app_user NOLOGIN PASSWORD '<random alphanumeric>';`, apply `GRANT`s, run `neon roles reset-password app_user`, then `ALTER ROLE app_user LOGIN;`.
-- **`cloud_admin`-owned grants:** `neondb_owner` can't revoke grants owned by `cloud_admin`: `PUBLIC` keeps `CONNECT` on `postgres` and `template1` (the `REVOKE` only warns) and `EXECUTE` on `pg_catalog.lo_*`, and on PG 16+ your role's `ADMIN` option on roles it creates is granted by `cloud_admin`. Use a separate Neon project for hard isolation.
-- **Objects owned by `NOLOGIN` roles:** Direct `lo_unlink` on a restricted role's Large Objects fails as `neondb_owner`. Temporarily run `GRANT <role> TO neondb_owner;`, `SELECT lo_unlink(<oid>);`, then `REVOKE <role> FROM neondb_owner;` while keeping the role `NOLOGIN`.
-- **Compute-less branches (`--no-compute`):** Control-plane role resets require a read-write compute and do not create one automatically. Configure IP Allow or Private Networking before attaching a compute if isolation matters; use SQL (`ALTER ROLE`) to disable login or set a first password.
-- **Managed schemas (`neon_auth`):** Treat managed-service schemas as internal state, not a transactional row-locking contract (avoid `SELECT ... FOR SHARE` on `neon_auth` rows; verify sessions via the Auth API/SDK and enforce locking boundaries in application tables).
+- **No OS access or true Postgres superuser:** The default admin role inherits `neon_superuser`, which cannot be altered or own databases. For a restricted role, run `neon roles create --name app_user --access read_write` (or `read_only`, CLI 8.18+; older versions ignore `--access`). For custom grants: `CREATE ROLE app_user NOLOGIN PASSWORD '<random alphanumeric>';`, apply `GRANT`s, run `neon roles reset-password app_user`, then `ALTER ROLE app_user LOGIN;`.
+- `neondb_owner` can't revoke grants owned by `cloud_admin`: `PUBLIC` keeps `CONNECT` on `postgres` and `template1` (the `REVOKE` only warns) and `EXECUTE` on `pg_catalog.lo_*`, and on PG 16+ your role's `ADMIN` option on roles it creates is granted by `cloud_admin`. Use a separate Neon project for hard isolation.
+- **Large Objects:** Direct `lo_unlink` on a restricted role's Large Objects fails as `neondb_owner`. Temporarily run `GRANT <role> TO neondb_owner;`, `SELECT lo_unlink(<oid>);`, then `REVOKE <role> FROM neondb_owner;` while keeping the role `NOLOGIN`.
+- **Compute-less branches:** Control-plane role resets and SQL `ALTER ROLE` statements require an attached read-write compute and do not create one automatically. Configure compatible network restrictions (IP Allow or Private Networking, where Managed Auth is not used) before attaching the compute if isolation matters.
+- **Managed Auth (`neon_auth`):** Verify sessions through the Auth API/SDK. Lock application rows instead of using `SELECT ... FOR SHARE` on `neon_auth`.
 
 See https://neon.com/docs/manage/roles.md and https://neon.com/docs/manage/database-access.md.
