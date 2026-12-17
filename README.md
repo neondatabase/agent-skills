@@ -64,7 +64,7 @@ One API and one Neon credential for frontier and open-source LLMs from multiple 
 
 [![neon-functions](https://shieldcn.dev/skills/installs/neondatabase/agent-skills/neon-functions.svg?variant=branded&size=xs&label=neon-functions)](https://skills.sh/neondatabase/agent-skills/neon-functions)
 
-Long-running, serverless Node.js HTTP functions deployed onto your Neon branch, with `DATABASE_URL` injected automatically and compute that runs next to your data.
+Serverless Node.js compute for JavaScript and TypeScript, from a single HTTP endpoint to a full-stack app or a long-running agent. Functions run alongside your data, get the branch's `DATABASE_URL` automatically and scale to zero when idle.
 
 ### Neon Realtime
 

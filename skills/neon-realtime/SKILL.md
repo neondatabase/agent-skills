@@ -26,12 +26,12 @@ Realtime is new and in beta, so its APIs aren't in your training data. Start fro
 Realtime's layers compose: a live query engine inside Postgres, the Live SQL API (a WebSocket API), lower-level client SDKs (`seal()`, `subscribe()`), and reactivity primitives such as `useLiveQuery`.
 
 1. In trusted backend code, **define** a live query (any read-only SQL, including joins, aggregates, ordering and limits), **seal** it with `NEON_REALTIME_SECRET` and **expose** it from an authenticated endpoint or server function. The client can't read or change a sealed query's SQL or parameters.
-2. The client **subscribes** with the sealed query. It receives the full initial result, then each committed transaction's changes as one batch. Results stay consistent, but delivery of every change event isn't guaranteed.
+2. The client **subscribes** directly to Realtime with the sealed query. It receives the full initial result, then each committed transaction's changes as one batch. Results stay consistent, but delivery of every change event isn't guaranteed.
 3. **Writes** go through your own API, which returns each write's `txid` for `awaitTxId()`.
 
 ## Core Pattern
 
-The guides' chat app, with `messages` authorized through `channel_members`. The backend seals the query and returns each write's `txid`:
+Use a Neon Function to authenticate requests, seal queries and handle writes (see `neon-functions`). You can also reuse your app's authenticated routes. In this Hono chat API, both routes use `channel_members` to authorize access to `messages`.
 
 ```ts
 import { createRealtime, rawSql } from "@neon/realtime/server"
@@ -87,6 +87,8 @@ const app = new Hono()
     if (!sent) throw new HTTPException(403, { message: "Not a member of this channel" })
     return c.json({ kind: "committed", txid: sent.txid })
   })
+
+export default app
 ```
 
 The React frontend subscribes and sends optimistic messages:
@@ -153,11 +155,14 @@ Migrating from Electric: Realtime is a drop-in replacement for Electric's role i
 
 ## Setup
 
-- **New app:** `neon bootstrap my-app --template realtime-react`, then `neon deploy` in `my-app`.
-- **Existing app:** follow the [Next.js example](https://neon.com/docs/realtime/examples/nextjs.md). Its setup declares Realtime with `neon config add realtime` and runs `neon deploy`, and [Adapt the example to your app](https://neon.com/docs/realtime/examples/nextjs.md#adapt-the-example-to-your-app) covers raw SQL with `createRealtime()` and no adapter, and apps with their own auth or none.
-- **Enable** it on the linked branch with [`neon realtime enable --allowed-origin <app origin>`](https://neon.com/docs/cli/realtime.md), or declare [`preview: { realtime: true }`](https://neon.com/docs/reference/neon-ts.md#realtime) in `neon.ts` (`neon config add realtime`) and run `neon deploy`. Child branches inherit it. It's unavailable outside the [supported regions](https://neon.com/docs/realtime/overview.md#which-regions-is-it-enabled-in).
+Check the [supported regions](https://neon.com/docs/realtime/overview.md#which-regions-is-it-enabled-in). Child branches inherit Realtime.
+
+- **For a new app**, run `neon bootstrap my-app --template realtime-react`, then `neon deploy` in `my-app` to enable Realtime.
+- **For an existing app**, run `neon config add realtime` to declare [`preview: { realtime: true }`](https://neon.com/docs/reference/neon-ts.md#realtime) in `neon.ts`, then `neon deploy`. Alternatively, run [`neon realtime enable --allowed-origin <app origin>`](https://neon.com/docs/cli/realtime.md) on the linked branch.
+- The [Next.js example](https://neon.com/docs/realtime/examples/nextjs.md) shows how to [adapt the setup](https://neon.com/docs/realtime/examples/nextjs.md#adapt-the-example-to-your-app) for raw SQL with `createRealtime()` and no adapter, or for apps with their own auth or none.
 - **Tables** need a [stable replica identity](references/queries.md#table-requirements); a primary key is enough. Leave [row-level security](references/queries.md#why-not-row-level-security) off on every table a live query reads: Realtime rejects those subscriptions with `unsupported query: row security`. For per-user data, authorize in the sealed query instead (see below).
 - **Environment:** `neon env pull --service postgres --service realtime` writes `DATABASE_URL`, `NEON_REALTIME_URL` and `NEON_REALTIME_SECRET`. Expose only the URL to the browser, under your framework's public prefix (like `VITE_`). `url` options take `NEON_REALTIME_URL`; `db` takes the database name from `DATABASE_URL`.
+- **For Neon Functions**, enable Realtime and pull the branch variables before deploying the API. Declare `NEON_REALTIME_SECRET: { value: process.env.NEON_REALTIME_SECRET, required: true }` in the Function's `env` in `neon.ts`. Run `neon deploy --env <file>` with the file written by `neon env pull`.
 - **Install** `@neon/realtime` and the packages chosen above. Use these SDKs, not the still-evolving WebSocket protocol.
 
 ## Define and Seal Queries
