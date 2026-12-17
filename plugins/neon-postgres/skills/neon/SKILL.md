@@ -69,7 +69,7 @@ Inspect the repo before provisioning. Identify what the app needs and what's alr
 
 **When migrating only Postgres**, keep the app's hosting, authentication, storage, and application logic in place. Check PostgREST, RLS, and schema dependencies before switching connections. For a broader migration, map each service being replaced to its Neon equivalent.
 
-When replacing PostgREST or `supabase-js` database calls, prefer REST endpoints in Neon Functions and enforce authorization in the handler. Use the Data API when the existing database client must keep working. Supabase Auth or Storage alone doesn't require it.
+When replacing PostgREST or `supabase-js` database calls, prefer REST endpoints in Neon Functions and enforce authorization in the handler. Use the Data API when the existing database client must keep working. For browser access, verify row-level security (RLS) policies. Misconfigured policies can expose other users' data. Supabase Auth or Storage alone doesn't require the Data API.
 
 Preserve a supplied `DATABASE_URL` unless the user asks to switch databases. For schema work on that connection, skip provisioning. If existing Neon credentials fail, stop and ask the user to sign in. Never substitute a Claimable project.
 
@@ -81,7 +81,7 @@ New projects are created in AWS regions. Prefer pooled `DATABASE_URL` for applic
 | Existing Better Auth, Clerk, Supabase Auth, or another working IdP | Keep it. `neon-auth` only if they ask to migrate |
 | User asked to migrate from Supabase Auth | `neon-auth` (Managed Better Auth; keep `SupabaseAuthAdapter()` call shapes) |
 | Files, uploads, blobs (no existing object store) | Object Storage |
-| Static assets and application files | Bundle with Functions or serve from Object Storage. See [Static pages](references/static-pages.md). |
+| Static assets and application files | Bundle with Functions or serve from Object Storage. **Before you serve pages from a bucket, read [references/static-pages.md](references/static-pages.md)** for what buckets can't do (no website mode, SPA fallbacks, or custom domains). |
 | Application backends, server-side logic, HTTP APIs, webhooks | `neon-functions`, querying Postgres where needed |
 | Generic REST endpoints | Function or existing handler, not Data API |
 | Cron, scheduled tasks, processing Object Storage uploads | Function Triggers |
@@ -97,7 +97,7 @@ New projects are created in AWS regions. Prefer pooled `DATABASE_URL` for applic
 | SQL, schema, inspect, search | `neon-postgres` |
 | Existing PostgREST / Supabase database client | Data API (`dataApi` in `neon.ts`) |
 
-Use `neon-auth` to choose identity and to implement Managed Better Auth; the [Auth guide](references/auth.md) points there. Keep existing Better Auth, Clerk, and Supabase Auth unless the user asked to migrate login. Auth cannot be enabled on a project with IP Allow or Private Networking.
+Use `neon-auth` to choose identity and to implement Managed Better Auth; the [Auth guide](references/auth.md) points there. Keep existing Better Auth, Clerk, and Supabase Auth unless the user asked to migrate login. Auth cannot be enabled on a project with IP Allow or Private Networking. Leave those protections in place.
 
 Neon has no built-in key-value store or message queue. Keep any Redis or queue the app already uses. Add one only when the workload needs shared state or durable delivery.
 

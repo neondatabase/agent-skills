@@ -2,7 +2,7 @@
 name: neon-functions
 description: >-
   General-purpose serverless compute for JavaScript and TypeScript
-  applications on Neon. Use when building, hosting, or deploying an app,
+  apps on Neon. Use when building, hosting, or deploying an app,
   full-stack application, backend, REST API, HTTP endpoint, or server-side
   logic on Node.js. Functions run alongside Postgres, branch with your
   database, scale to zero, and support short requests and long-running
@@ -14,8 +14,8 @@ description: >-
   "backend for my frontend", "hide an API key", "add Stripe", "contact form",
   "long-running function", "function timeout", "scheduled function",
   "object storage trigger", "on upload", "function logs", "rate limiting",
-  "DDoS protection", and "production hardening". For live UIs over
-  database rows, use neon-realtime.
+  "DDoS protection", and "production hardening". Don't use for live UIs
+  over database rows; use neon-realtime.
 metadata:
   parent: neon
   source: https://github.com/neondatabase/agent-skills/tree/main/skills/neon-functions
