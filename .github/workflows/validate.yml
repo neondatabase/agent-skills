@@ -89,3 +89,15 @@ jobs:
 
       - name: Run validation
         run: npm run validate:ci
+
+      - name: Validate the Antigravity plugin with Google's CLI
+        timeout-minutes: 5
+        env:
+          AGY_URL: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.0-6289397793030144/linux-x64/cli_linux_x64.tar.gz
+          AGY_SHA512: 213ec4765c6d34a570a65755ab67ffb3f64888be7481e2359873aaaa828a99bda23e8b982375a560d05026b52fa12a4750e791b129b78659a35a4fc0669ca843
+        run: |
+          curl -fsSL "$AGY_URL" -o "$RUNNER_TEMP/agy.tar.gz"
+          echo "$AGY_SHA512  $RUNNER_TEMP/agy.tar.gz" | sha512sum --check
+          tar -xzf "$RUNNER_TEMP/agy.tar.gz" -C "$RUNNER_TEMP" antigravity
+          mv "$RUNNER_TEMP/antigravity" "$RUNNER_TEMP/agy"
+          "$RUNNER_TEMP/agy" plugin validate --strict plugins/antigravity

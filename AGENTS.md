@@ -225,9 +225,11 @@ Use the skills-ref tool to validate your skills:
 ```bash
 npm ci --ignore-scripts
 npm run validate:skills
-# or the full CI gate:
+# or all npm validation checks:
 npm run validate:ci
 ```
+
+The `Validate` job also runs `agy plugin validate --strict plugins/antigravity` with the Antigravity CLI pinned in `.github/workflows/validate.yml`.
 
 You can also validate a single skill directly:
 
