@@ -47,7 +47,9 @@ Prefer a declaration over a string such as `process.env.X!`. A string is validat
 
 `neon functions deploy --env KEY=VALUE` is the manual path (repeatable; `--env KEY=` deletes a key; unmentioned keys carry over). Use it for a targeted env update, not a full `neon.ts` apply.
 
-Explicit values override injected defaults. For a Function that seals Realtime queries, declare `NEON_REALTIME_SECRET` as required after enabling Realtime on the branch (see `neon-realtime`). Also supply `NEON_REALTIME_URL` for server-side subscriptions or when validating the entire Realtime config with `parseEnv(config)`.
+Explicit values override injected defaults. Check the [deployment limits](https://neon.com/docs/compute/functions/environment-variables.md#constraints) for variable count and total size.
+
+For a Function that seals Realtime queries, declare `NEON_REALTIME_SECRET` as required after enabling Realtime on the branch (see `neon-realtime`). Also supply `NEON_REALTIME_URL` for server-side subscriptions or when validating the entire Realtime config with `parseEnv(config)`.
 
 ## How to get the function URL
 
@@ -72,7 +74,7 @@ const res = await fetch(`${functionBaseUrl("todos")}/api/todos`);
 
 It reads `process.env` by default. Pass the two variables explicitly when they come from elsewhere: `functionBaseUrl("todos", { NEON_BRANCH_ID, NEON_FUNCTION_HOST_SUFFIX })`. It throws when either variable is missing; run `neon env pull` (or `neon env pull -s functions` for only the branch variables) to fix that locally. The function does not have to be deployed for the URL to resolve, but the request fails until it is.
 
-Pass the URL to the browser from the server, or set the deployed `invocation_url` in a client-only app's public build configuration.
+Pass the URL to the browser from the server. For a client-only build, resolve `invocation_url` with `neon functions get <slug>` on the target branch and expose only that URL as public configuration. A preview must use its own URL.
 
 Older releases wrote one `NEON_FUNCTION_<SLUG>_BASE_URL` per function and exposed `env.functions.<slug>.baseUrl`. `neon` 9 and `@neon/env` 2 removed both, and `neon env pull` deletes those lines. Replace them with `functionBaseUrl("<slug>")`.
 

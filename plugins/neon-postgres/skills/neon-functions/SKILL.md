@@ -2,8 +2,9 @@
 name: neon-functions
 description: >-
   Use Neon Functions to build or deploy a JavaScript or TypeScript backend
-  on a Neon branch. Use for a frontend's first API, CRUD endpoints, webhook
-  handlers, and server-side calls that need a private API key. Also use for
+  on a Neon branch. Reuse an existing backend unless a separate service is
+  needed. Use for a frontend's first API, CRUD endpoints, webhook handlers,
+  and server-side calls that need a private API key. Also use for
   long-running Node.js requests, streaming agents, WebSocket and server-sent
   events (SSE) servers, Discord bots, and MCP servers. Function Triggers run
   a handler on a cron schedule or an Object Storage upload. Triggers include
@@ -30,7 +31,7 @@ Each Function runs on a Neon branch at its own public HTTPS URL. On branches wit
 
 ## When to Use
 
-Use a Function for a new Node.js backend on Neon, even for a single short request. One Function can serve several routes with shared middleware. Keep the frontend on its web host.
+If the app needs a new Node.js backend on Neon, use a Function even for a single short request. One Function can serve several routes with shared middleware. Keep the frontend on its web host.
 
 Use `waitUntil` only for best-effort work after the response. Commit required writes before responding or enqueue them for durable delivery.
 
@@ -41,7 +42,7 @@ Check this precondition before setting anything up: Neon Functions is currently 
 ## Architecture: Where Functions Fit
 
 - **Existing backend:** reuse its authenticated routes. Add a Function when you need a separate service, such as an API shared with a mobile client or a [streaming agent](#functions-as-an-agent-backend-nextjs-and-similar-frameworks).
-- **Client-only app:** put the branch's `invocation_url` in the frontend's public build configuration. Call it directly with a short-lived user token and configure CORS for the app's origin.
+- **Client-only app:** resolve the Function URL for each build's target branch, including previews. Call it directly with a short-lived user token and configure CORS for the app's origin.
 
 Authenticate callers and authorize access to protected data in the handler. Verify provider signatures for webhooks and use `parseTriggerDelivery` for Function Triggers.
 
