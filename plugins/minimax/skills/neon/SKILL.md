@@ -9,7 +9,7 @@ description: >-
   neon-realtime for live queries in reactive apps and agents.
   Use neon-functions for application compute, backend development, deploying
   apps and APIs, server-side logic, serverless functions, hosting MCP servers,
-  WebSockets, SSE, function triggers, cron and event-driven work.
+  WebSockets, SSE, webhooks, function triggers, cron and event-driven work.
   Use neon-object-storage for files, uploads, Object Storage, S3 and buckets,
   and neon-ai-gateway for AI Gateway and LLM calls. Also use for logs,
   Loki, Grafana, observability, Claimable Neon, neon.new, a no-signup
@@ -82,7 +82,7 @@ New projects are created in AWS regions. Prefer pooled `DATABASE_URL` for applic
 | User asked to migrate from Supabase Auth | `neon-auth` (Managed Better Auth; keep `SupabaseAuthAdapter()` call shapes) |
 | Files, uploads, blobs (no existing object store) | Object Storage |
 | Static assets and application files | Bundle with Functions or serve from Object Storage. See [Static pages](references/static-pages.md). |
-| Application backends, server-side logic, HTTP APIs | `neon-functions`, querying Postgres where needed |
+| Application backends, server-side logic, HTTP APIs, webhooks | `neon-functions`, querying Postgres where needed |
 | Generic REST endpoints | Function or existing handler, not Data API |
 | Cron, scheduled tasks, processing Object Storage uploads | Function Triggers |
 | AI agents, long-running agents, agent loops | Functions with AI Gateway for model calls |

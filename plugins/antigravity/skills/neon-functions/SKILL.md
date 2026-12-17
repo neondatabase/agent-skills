@@ -11,6 +11,7 @@ description: >-
   (SSE), and Function Triggers (cron and object storage uploads).
   Triggers include "Neon Functions", "Neon Compute", "serverless function",
   "build a backend", "deploy an API", "host my app", "run server-side code",
+  "backend for my frontend", "hide an API key", "add Stripe", "contact form",
   "long-running function", "function timeout", "scheduled function",
   "object storage trigger", "on upload", "function logs", "rate limiting",
   "DDoS protection", and "production hardening". For live UIs over
@@ -38,8 +39,8 @@ Match the result to the user's request. For a deployment, verify the Function an
 
 ## What You Can Build
 
-- **Web apps and APIs.** Handle forms, check permissions, query Postgres, and return JSON to web, mobile, or desktop clients.
-- **Application services.** Run business logic, generate reports, resize images, handle webhooks, or integrate third-party APIs. A Function can run without querying a database.
+- **Web apps and APIs.** Validate form submissions, check permissions, query Postgres, and return JSON or stream a CSV export to web, mobile, or desktop clients.
+- **Application services.** Run business logic, generate reports, resize images, send notifications, or call third-party APIs with server-side keys. For payments, create a checkout session and verify webhook signatures before recording events. A Function can run without querying a database.
 - **Scheduled and event-driven work.** Use [Function Triggers](#function-triggers) to invoke the same HTTP handler on a schedule or when a file lands in Object Storage.
 - **Long-running requests and live connections.** Run AI agents, MCP servers, and bots. Stream progress with [SSE](#server-sent-events-sse) or keep a [WebSocket](references/websockets.md) open for two-way communication. Keep connection state in memory for the life of the stream. Use Postgres for state that must survive a restart or be shared across isolates.
 - **Post-response work.** Use `waitUntil` from `@neon/functions` for best-effort follow-ups such as recording analytics after returning a response. For audit records that must persist, write them before responding or enqueue the work durably. See [runtime limits](#timeouts-and-runtime-limits).
