@@ -109,7 +109,10 @@ Use this when the user picks a Postgres version for a new project, asks which ve
 - Postgres 19 doesn't support the Data API or data anonymization yet, and some extensions aren't available on it. Create projects that need them on Postgres 18.
 - A project's major version can't change, and Neon doesn't support `pg_upgrade`. Upgrading means a new project on the target version and a data migration.
 
-Read [Postgres versions and upgrades](references/postgres-versions.md) before creating a Postgres 19 project or planning an upgrade.
+Docs:
+
+- Versions: https://neon.com/docs/postgresql/postgres-version-policy.md
+- Upgrading: https://neon.com/docs/postgresql/postgres-upgrade.md
 
 ## Egress Optimization
 
@@ -314,7 +317,6 @@ Key points:
 
 - Neon supports native logical replication workflows.
 - Useful for replicating to/from external Postgres systems.
-- For a near-zero-downtime major version upgrade, replicate into a new project; see [Postgres versions and upgrades](references/postgres-versions.md).
 
 Link: https://neon.com/docs/guides/logical-replication-guide.md
 
