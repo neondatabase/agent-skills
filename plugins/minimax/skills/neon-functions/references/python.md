@@ -207,6 +207,8 @@ engine = create_async_engine(
 Django doesn't read `DATABASE_URL`. Set `DATABASES` from it in the settings, for example with `dj-database-url` (`uv add dj-database-url psycopg`), and turn off server-side cursors, which the pooled URL's transaction mode breaks. Django's ASGI handler has no lifespan, so it opens its own connections rather than a pool you open at startup. `dj_database_url.config()` returns no database when `DATABASE_URL` isn't set, so a `build` such as `collectstatic` still runs without it:
 
 ```python
+import os
+
 import dj_database_url
 
 DATABASES = {
@@ -215,8 +217,14 @@ DATABASES = {
         "DISABLE_SERVER_SIDE_CURSORS": True,
     }
 }
-ALLOWED_HOSTS = [".aws.neon.tech"]  # the invocation URL's host; add your custom domains
+# The function's host suffix (Neon injects it; neon env pull writes it locally),
+# local runs, and any custom domains.
+ALLOWED_HOSTS = [os.environ.get("NEON_FUNCTION_HOST_SUFFIX", ""), "localhost", "127.0.0.1"]
+DEBUG = False
+SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 ```
+
+A `django-admin startproject` project starts with `DEBUG = True` and a hard-coded `SECRET_KEY`, which would serve debug pages on the function's public URL. Turn `DEBUG` off, and declare the key as a secret in the function's `env` in `neon.ts` (see [environment-variables.md](environment-variables.md)), which a `build` sees too.
 
 Django doesn't serve the collected static files itself when `DEBUG` is off. Serve them from the function with [WhiteNoise](https://whitenoise.readthedocs.io/) (`uv add whitenoise`, then `"whitenoise.middleware.WhiteNoiseMiddleware"` right after `SecurityMiddleware` in `MIDDLEWARE`).
 
@@ -224,18 +232,4 @@ Authenticate callers and authorize access to rows before querying, as for any Fu
 
 ## Function Triggers
 
-A [Function Trigger](function-triggers.md) POSTs JSON to a Python function the same way. The delivery carries an `x-neon-trigger-invocation-id` header equal to the body's `invocation_id`. Neon's router removes `x-neon-*` headers that clients send, so on Neon a request whose header matches its body's `invocation_id` came from a trigger. Answer 401 when the header is missing or doesn't match, and 400 when the body isn't a delivery. The same delivery can arrive more than once with the same `invocation_id`, so use it to drop duplicates. With Django, read the header from `request.scope["headers"]` rather than `request.headers`, which older releases build by merging `_` and `-` in header names. A WSGI app behind `a2wsgi` gets the same merge, because WSGI turns `-` into `_`, so a client could send `x_neon_trigger_invocation_id`, which the router doesn't remove, and pass the check. Drop header names that contain `_` before the app sees them:
-
-```python
-class DropUnderscoreHeaders:
-    def __init__(self, app):
-        self.app = app
-
-    async def __call__(self, scope, receive, send):
-        if scope["type"] in ("http", "websocket"):
-            scope = {**scope, "headers": [(k, v) for k, v in scope["headers"] if b"_" not in k]}
-        await self.app(scope, receive, send)
-
-
-app = DropUnderscoreHeaders(WSGIMiddleware(flask_app))
-```
+A [Function Trigger](function-triggers.md) POSTs JSON to a Python function the same way. The delivery carries an `x-neon-trigger-invocation-id` header equal to the body's `invocation_id`. Neon removes `x-neon-*` headers that clients send, also when they spell `-` as `_`, so on Neon a request whose header matches its body's `invocation_id` came from a trigger. Answer 401 when the header is missing or doesn't match, and 400 when the body isn't a delivery. The same delivery can arrive more than once with the same `invocation_id`, so use it to drop duplicates.
