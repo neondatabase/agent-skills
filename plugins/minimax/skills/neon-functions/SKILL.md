@@ -57,7 +57,7 @@ One Function can serve an entire app with multiple routes, middleware, and modul
 - **Client-only apps.** Resolve the Function URL for each build's target branch, including previews. Call it directly with a short-lived user token and configure CORS for the app's origin.
 - **Branch previews.** Test application changes against isolated data on a preview branch. Each branch has its own Function deployment and URL. Deploying to a child branch leaves the parent unchanged.
 - **Database access.** When the branch has Postgres, Functions run in its region and receive the branch's `DATABASE_URL` automatically. Query Postgres from the Function or an existing handler. Reserve the Data API for existing PostgREST or Supabase database clients and migrations.
-- **Full-stack apps.** Check the framework's build output for a server entry point and client assets. If the server exposes a Fetch-compatible handler, the Function can use it for server-side rendering and API routes, alongside [bundled assets or files streamed from Neon Object Storage](references/static-assets.md).
+- **Full-stack apps.** Check the framework's build output for a server entry point and client assets. If the server exposes a Fetch-compatible handler, the Function can use it for server-side rendering and API routes, alongside [bundled assets or files streamed from Neon Object Storage](references/static-assets.md). The Functions overview on neon.com says Functions don't host websites; for apps served through the Function's own handler, follow this skill.
 
 Decide which routes allow anonymous access. Verify a JWT or API key and enforce authorization before accessing protected data. Verify provider signatures for webhooks and use `parseTriggerDelivery` for Function Trigger routes.
 

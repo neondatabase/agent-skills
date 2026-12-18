@@ -90,7 +90,7 @@ New projects are created in AWS regions. Prefer pooled `DATABASE_URL` for applic
 | MCP server | `neon-functions`, unless the user asks to deploy it elsewhere |
 | Live queries for realtime, reactive apps and agents; optimistic mutations | `neon-realtime` (`preview.realtime` in `neon.ts`) |
 | LLM calls | AI Gateway |
-| Caching hot reads within a Function | Short-lived, per-isolate in-memory cache |
+| Caching hot reads within a Function | Short-lived, per-isolate in-memory cache for data every caller may read |
 | Shared caching, rate limits | A shared store such as Upstash Redis |
 | Best-effort work after a response | `waitUntil` in the Function |
 | Durable background jobs, queues, retries, delayed delivery | A queue such as Upstash QStash delivering to a Function |

@@ -17,7 +17,7 @@ dist/fn/
 
 Use the [prebuilt directory setup](native-binaries.md#bundler-none-ship-a-prebuilt-directory) with `source: "./dist/fn"` and `bundler: "none"`. Check the [archive size and file count limits](native-binaries.md#size-limits) for the server and frontend combined.
 
-This example `index.mjs` serves three public files and an API route. Map URLs to known files so a request can never select server code or arbitrary paths. For hashed filenames, generate the map from the frontend build manifest.
+This example `index.mjs` serves three public files and an API route. Map URLs to known files so a request can never select server code or arbitrary paths. For hashed filenames, generate the map from the frontend build manifest and serve those files with `Cache-Control: public, max-age=31536000, immutable`. Files that keep their name, like these, get `no-cache` so a new deploy shows up.
 
 ```javascript
 import { readFile } from "node:fs/promises";
@@ -30,14 +30,18 @@ const assets = new Map([
 
 export default async function handler(request) {
   const { pathname } = new URL(request.url);
-  if (request.method !== "GET") return new Response(null, { status: 405 });
+  if (request.method !== "GET") {
+    return new Response(null, { status: 405, headers: { Allow: "GET" } });
+  }
   if (pathname === "/api/status") return Response.json({ ok: true });
 
   const asset = assets.get(pathname);
   if (!asset) return new Response(null, { status: 404 });
   const [file, type] = asset;
   const bytes = await readFile(new URL(`./public/${file}`, import.meta.url));
-  return new Response(bytes, { headers: { "Content-Type": type } });
+  return new Response(bytes, {
+    headers: { "Content-Type": type, "Cache-Control": "no-cache" },
+  });
 }
 ```
 

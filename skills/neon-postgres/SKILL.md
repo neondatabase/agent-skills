@@ -250,7 +250,7 @@ Link: https://neon.com/docs/introduction/scale-to-zero.md
 
 ### Keep hot reads off Postgres
 
-When every request reads the same rarely changing rows (config, categories, feature flags), cache them with a short TTL. In a Neon Function, use a module-level in-memory cache for reads within one isolate. For a shared cache, reuse the app's store or use a service such as [Upstash Redis](https://upstash.com/docs/redis). Cache hits cut egress and cold-start latency and let an otherwise idle compute stay suspended.
+When every request reads the same rarely changing rows (config, categories, feature flags), cache them with a short TTL. In a Neon Function, use a module-level in-memory cache for reads within one isolate. An isolate serves many users, so cache only results every caller may read. For a shared cache, reuse the app's store or use a service such as [Upstash Redis](https://upstash.com/docs/redis). Cache hits cut egress and cold-start latency and let an otherwise idle compute stay suspended.
 
 ## Instant Restore
 
