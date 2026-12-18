@@ -44,6 +44,8 @@ Live queries, reactive UIs, and realtime data belong in `neon-realtime`.
 
 If a `DATABASE_URL` is already supplied (prompt, environment, or repo) or a `.neon` file points at a project, use it. Do not list organizations or create a second project for schema work.
 
+If the repo deploys on Vercel (`.vercel/project.json` or `.vercel/repo.json` exists) and the Vercel project already has a Neon project connected, use that one. Do not create a second project. See "Neon projects connected to Vercel" in the parent `neon` skill.
+
 Otherwise use the CLI (default) or MCP server to list organizations and projects. Let the user select an existing project or create a new one.
 
 ### 2. Get the connection string
@@ -51,6 +53,8 @@ Otherwise use the CLI (default) or MCP server to list organizations and projects
 If a `DATABASE_URL` is already supplied, use it. Do not fetch another through the CLI or MCP.
 
 Otherwise use the CLI (default), `neon env pull`, or the MCP server to get the connection string. Store it in `.env` as `DATABASE_URL`. Read the file first before modifying it, to avoid overwriting existing values.
+
+For a project connected to Vercel, get the local `DATABASE_URL` from Neon (`neon connection-string <branch> --pooled`, or `neon checkout`). `vercel env pull` doesn't return a database URL for these projects: development pulls only `VERCEL_OIDC_TOKEN`, and preview or production pulls write `[SENSITIVE]` placeholders. Never use a placeholder as a connection string. See the parent `neon` skill for details.
 
 #### When to use pooled vs direct connections
 
@@ -112,6 +116,8 @@ Work in four steps: diagnose which queries transfer the most data, analyze the c
 ## Free Plan Limits
 
 Use this when a Free plan project ran out of CU-hours or public network transfer, its compute is suspended over quota, or the user asks Neon for a one-time quota increase.
+
+Check who bills the organization first: `neon projects get <id> -o json` reports `creation_source`, and `vercel_marketplace` means a Vercel-Managed org billed through Vercel. Do not send the user to Billing > Change plan in the Neon Console. Tell them plan changes for this project go through Vercel, and ask how they want to proceed. The steps below apply to Neon-billed orgs only.
 
 On the Free plan, running out of CU-hours or public network transfer suspends the compute until the next billing period or until you upgrade. No data is deleted, but nothing can connect: Postgres connections, including `pg_dump`, fail with SQLSTATE `53000` ("Your account or project has exceeded the quota"), and HTTP queries from the serverless driver fail with status `402`. See [What happens if I exceed my Free plan limits?](https://neon.com/docs/introduction/plans.md).
 
