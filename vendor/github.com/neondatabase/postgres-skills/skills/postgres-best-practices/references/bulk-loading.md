@@ -75,6 +75,13 @@ COPY orders TO '/path/to/orders.csv' WITH (FORMAT csv, HEADER true);
 -- Export query results
 COPY (SELECT id, total FROM orders WHERE created_at > '2024-01-01')
     TO '/path/to/recent.csv' WITH (FORMAT csv, HEADER true);
+
+-- PG19+: export JSON, one object per line, or a single array with FORCE_ARRAY
+COPY (SELECT id, total FROM orders) TO '/path/to/orders.json' WITH (FORMAT json);
+COPY (SELECT id, total FROM orders) TO STDOUT WITH (FORMAT json, FORCE_ARRAY);
+
+-- PG19+: export a partitioned table directly (earlier versions need COPY (SELECT ...))
+COPY sales TO '/path/to/sales.csv' WITH (FORMAT csv);
 ```
 
 ### Error Handling (PG17+)
@@ -87,6 +94,10 @@ COPY orders FROM '/path/to/orders.csv'
 -- PG18+: limit how many errors to tolerate
 COPY orders FROM '/path/to/orders.csv'
     WITH (FORMAT csv, HEADER true, ON_ERROR ignore, REJECT_LIMIT 100);
+
+-- PG19+: keep the row and set values that don't fit the column type to NULL
+COPY orders FROM '/path/to/orders.csv'
+    WITH (FORMAT csv, HEADER true, ON_ERROR set_null);
 ```
 
 ## Optimizing Large Loads

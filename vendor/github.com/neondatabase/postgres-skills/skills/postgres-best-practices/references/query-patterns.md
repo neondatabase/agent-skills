@@ -213,6 +213,22 @@ VALUES ('postgres'), ('sql'), ('database')
 ON CONFLICT (name) DO NOTHING;
 ```
 
+### Insert-or-Return-Existing (PG19+)
+
+`DO NOTHING` returns no row for a conflicting insert. `DO SELECT` returns the existing row instead, without the dead tuple and triggers that the `DO UPDATE SET name = EXCLUDED.name` workaround causes. It requires `RETURNING`:
+
+```sql
+-- Get-or-create: returns the new row or the one already there
+INSERT INTO tags (name) VALUES ('postgres')
+ON CONFLICT (name) DO SELECT
+RETURNING id, name;
+
+-- Also lock the existing row for the rest of the transaction
+INSERT INTO accounts (email) VALUES ('a@b.com')
+ON CONFLICT (email) DO SELECT FOR UPDATE
+RETURNING id;
+```
+
 ### Upsert with Conditional Update
 
 ```sql
