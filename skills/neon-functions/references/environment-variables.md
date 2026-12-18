@@ -35,17 +35,17 @@ functions: {
 }
 ```
 
-| `required` | Unset deploying the default branch | Unset deploying another branch | Unset in `neon dev` | `parseEnv(config, slug).function` |
-| --- | --- | --- | --- | --- |
-| `true` | fails before any change | fails before any change | fails before any function starts | `string` |
-| `"default-branch"` | fails before any change | removed from the deployment | runs without it | `string \| undefined` |
-| `false` | removed from the deployment | removed from the deployment | runs without it | `string \| undefined` |
+| `required`         | Unset deploying the default branch | Unset deploying another branch | Unset in `neon dev`              | `parseEnv(config, slug).function` |
+| ------------------ | ---------------------------------- | ------------------------------ | -------------------------------- | --------------------------------- |
+| `true`             | fails before any change            | fails before any change        | fails before any function starts | `string`                          |
+| `"default-branch"` | fails before any change            | removed from the deployment    | runs without it                  | `string \| undefined`             |
+| `false`            | removed from the deployment        | removed from the deployment    | runs without it                  | `string \| undefined`             |
 
 An undefined or empty value counts as unset; put a fallback in `value` (`process.env.X ?? "1"`). `"default-branch"` is the branch Neon marks as default, not a branch name. Add `onUndefined: "skip"` to a `required: false` or `"default-branch"` variable to keep its deployed value instead of removing it, for a value set with `neon functions deploy --env`. Keys `neon.ts` does not declare are left alone.
 
 Prefer a declaration over a string such as `process.env.X!`. A string is validated wherever `neon.ts` is imported, so a function that calls `parseEnv(config, "<slug>")` fails to load when another function's secret is missing from its runtime. A declaration is checked only when a command needs its value.
 
-`neon functions deploy --env KEY=VALUE` is the manual path (repeatable; `--env KEY=` deletes a key; unmentioned keys carry over). Use it for a targeted env update, not a full `neon.ts` apply.
+`neon functions deploy --env KEY=VALUE` is the manual path (repeatable; `--env KEY=` deletes a key; unmentioned keys carry over). Use it for a targeted env update, not a full `neon.ts` apply. It redeploys the function's code too, so for a Python function pass its `--runtime`, `--src`, `--entrypoint`, and `--build` with it, or use `neon deploy --env <file>` (see [python.md](python.md#deploy)).
 
 Explicit values override injected defaults. Check the [deployment limits](https://neon.com/docs/compute/functions/environment-variables.md#constraints) for variable count and total size.
 

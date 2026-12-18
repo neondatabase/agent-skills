@@ -130,7 +130,7 @@ The default deploy bundles `source` into one `index.mjs`, which cannot hold a co
 
 ## Python functions
 
-A Python function is an ASGI app (FastAPI, Starlette, Litestar, Quart, or Django's `asgi.py`) in a uv project with a `pyproject.toml` and a `uv.lock`, running on Python 3.14 (`python314`). It needs a Neon CLI release with Python support (`npm install -g neon@latest`) and uv. Start one with `neon functions new python --yes` (a FastAPI template from the Function Registry; `--yes` also runs `uv lock` without a terminal), or declare an existing project with `neon functions add <slug> --source <dir>`, which finds the app and writes it to `neon.ts`:
+A Python function is an ASGI app (FastAPI, Starlette, Litestar, Quart, or Django's `asgi.py`) in a uv project with a `pyproject.toml` and a `uv.lock`, running on Python 3.14 (`python314`). It needs a Neon CLI release with Python support (`npm install -g neon@latest`), and uv for `uv add`, `uv lock`, and local runs. Start one with `neon functions new python --yes` (a FastAPI template from the Function Registry; `--yes` also runs `uv lock` without a terminal), or declare an existing project with `neon functions add <slug> --source <dir>`, which finds the app and writes it to `neon.ts`:
 
 ```typescript
 functions: {
@@ -138,7 +138,7 @@ functions: {
 },
 ```
 
-`entrypoint` is the app as `module:attr` (default `main:app`), and an optional `build` command runs before each deploy. Deploy with `neon deploy --env <file>`, or one function with `neon functions deploy <slug> --runtime python314 --src <dir> --entrypoint <module:attr>`. Dependencies are installed from `uv.lock` for Linux arm64, so each needs a manylinux `aarch64` wheel or must be pure Python. `neon dev` doesn't run Python functions yet: run the app with uvicorn locally. A function's runtime can't change after its first deploy.
+`entrypoint` is the app as `module:attr` (default `main:app`), and an optional `build` command runs before each deploy. Deploy with `neon deploy --env <file>`, or one function with `neon functions deploy <slug> --runtime python314 --src <dir> --entrypoint <module:attr> --build <command>`, passing all four every time (see [Deploy](references/python.md#deploy)). Dependencies are installed from `uv.lock` for Linux arm64, so each needs a manylinux `aarch64` wheel or must be pure Python. `neon dev` doesn't run Python functions yet: run the app with uvicorn locally. A function's runtime can't change after its first deploy.
 
 **Before you write a Python function, read [references/python.md](references/python.md)** for the project layout, dependencies and native libraries, bundle limits, lifespan and background work, WebSockets and SSE, Postgres from Python, and authenticating Function Trigger deliveries.
 

@@ -94,7 +94,7 @@ neon deploy --env <file>   # every function in neon.ts, Python ones included
 neon functions get api     # invocation_url is the public URL
 ```
 
-To deploy one function without `neon.ts`, pass the runtime: `neon functions deploy api --runtime python314 --src ./api --entrypoint main:app` (`--src` defaults to the current directory, `--entrypoint` to `main:app`; `--build` and `--env KEY=VALUE` are optional). Without `--runtime python314` the command treats the directory as a Node function. Pass `--runtime`, `--entrypoint`, and `--build` every time you use it, an env update included, or a Django function can lose its entrypoint and its `collectstatic` build. With a `neon.ts`, change env with `neon deploy --env <file>` instead.
+To deploy one function without `neon.ts`, pass the runtime: `neon functions deploy api --runtime python314 --src ./api --entrypoint main:app` (`--src` defaults to the current directory, `--entrypoint` to `main:app`; `--build` and `--env KEY=VALUE` are optional). Without `--runtime python314` the command treats the directory as a Node function. Pass `--runtime`, `--src`, `--entrypoint`, and `--build` every time you use it, an env update included, or a Django function can lose its entrypoint and its `collectstatic` build, and a run from another directory packages the wrong one. With a `neon.ts`, change env with `neon deploy --env <file>` instead.
 
 A deploy copies the function's directory (files git ignores stay out, and so do `.env` files, even tracked ones, since the function's environment comes from `neon.ts`), runs `build` in the copy, installs the `uv.lock` dependencies, checks that the entrypoint's module is in the bundle, compiles bytecode, and uploads a ZIP. Your directory is never written to.
 
