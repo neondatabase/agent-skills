@@ -183,6 +183,6 @@ The binary must be statically linked, or its shared libraries must exist in the 
 | Total uncompressed bytes | 1 GiB   |
 | Files in the archive     | 262,144 |
 
-These limits need the Neon CLI `<CLI version>` or later (`@neon/config-runtime` `<config-runtime version>` when you call it directly). Older versions refuse an archive over 10 MiB compressed, 64 MiB uncompressed or 4,096 files before uploading it.
+These limits need the Neon CLI `9.20.0` or later (`@neon/config-runtime` `1.16.0` when you call it directly). Older versions refuse an archive over 10 MiB compressed, 64 MiB uncompressed or 4,096 files before uploading it.
 
 Exceeding one fails the deploy. The byte-limit errors list the four largest files. Check an executable's size before building around it: one file can use the whole 1 GiB, but the archive must still compress to 256 MiB. The service's own limits are in [Timeouts and runtime limits](runtime-limits.md).
