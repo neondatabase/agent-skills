@@ -36,9 +36,12 @@ Per-branch deploy tuning lives in the `branch` closure, keyed by slug, so it can
 export default defineConfig({
   functions: { todos: { name: "todo api", source: "src/index.ts" } },
   branch: (branch) => ({
-    functions: { todos: { runtime: "nodejs24" } },
+    functions:
+      branch.name === "staging"
+        ? { todos: { customDomains: ["staging-api.example.com"] } }
+        : {},
   }),
 });
 ```
 
-The closure may restate a function's `runtime`, but not change it, and can't make a function Python.
+A function's static `customDomains` apply only on the project's default branch, so the closure is how another branch gets its own hostname. The closure may restate a function's `runtime`, but not change it, and can't make a function Python.

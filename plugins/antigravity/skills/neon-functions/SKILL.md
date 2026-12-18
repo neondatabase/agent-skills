@@ -30,7 +30,7 @@ neon skills -s neon -y
 
 # Neon Functions
 
-Each Function runs on a Neon branch at its own public HTTPS URL, on Node.js 24 or Python 3.14. On branches with Postgres, Neon injects `DATABASE_URL` and runs the handler in the database's region. Test locally with `neon dev`. For deployments, verify the route and return its invocation URL.
+Each Function runs on a Neon branch at its own public HTTPS URL, on Node.js 24 or Python 3.14. On branches with Postgres, Neon injects `DATABASE_URL` and runs the handler in the database's region. Test Node functions locally with `neon dev`, and Python functions with uvicorn ([Run locally](references/python.md#run-locally)). For deployments, verify the route and return its invocation URL.
 
 ## When to Use
 
@@ -114,7 +114,7 @@ Create the `pg` pool at module scope (reused across requests on the same isolate
 ## Develop Locally and Deploy
 
 ```bash
-neon dev      # serves every function in neon.ts with hot reload; injects DATABASE_URL & friends
+neon dev      # serves the Node functions in neon.ts with hot reload; injects DATABASE_URL & friends
 neon deploy --env <file>   # preferred full deploy from neon.ts; --env is the file Function env is read from
 ```
 
@@ -138,13 +138,13 @@ functions: {
 },
 ```
 
-`entrypoint` is the app as `module:attr` (default `main:app`), and an optional `build` command runs before each deploy. Deploy with `neon deploy`, or `neon functions deploy <slug> --runtime python314 --src <dir>`. Dependencies are installed from `uv.lock` for Linux arm64, so each needs a manylinux `aarch64` wheel or must be pure Python. `neon dev` doesn't run Python functions yet: run the app with uvicorn locally. A function's runtime can't change after its first deploy.
+`entrypoint` is the app as `module:attr` (default `main:app`), and an optional `build` command runs before each deploy. Deploy with `neon deploy --env <file>`, or one function with `neon functions deploy <slug> --runtime python314 --src <dir> --entrypoint <module:attr>`. Dependencies are installed from `uv.lock` for Linux arm64, so each needs a manylinux `aarch64` wheel or must be pure Python. `neon dev` doesn't run Python functions yet: run the app with uvicorn locally. A function's runtime can't change after its first deploy.
 
 **Before you write a Python function, read [references/python.md](references/python.md)** for the project layout, dependencies and native libraries, bundle limits, lifespan and background work, and Postgres from Python.
 
 ## Neon Infrastructure as Code (`neon.ts`)
 
-The `functions` block is part of `neon.ts`, Neon's infrastructure-as-code file (see the `neon` skill). Functions are **branch-scoped**: each branch runs its own deployment at its own URL, and checking out an _existing_ branch doesn't redeploy. **Before you change `neon.ts` or tune a function per branch, read [references/neon-ts.md](references/neon-ts.md)** for `neon config status|plan|apply` and the `branch` closure (for example `runtime`).
+The `functions` block is part of `neon.ts`, Neon's infrastructure-as-code file (see the `neon` skill). Functions are **branch-scoped**: each branch runs its own deployment at its own URL, and checking out an _existing_ branch doesn't redeploy. **Before you change `neon.ts` or tune a function per branch, read [references/neon-ts.md](references/neon-ts.md)** for `neon config status|plan|apply` and the `branch` closure (for example per-branch `customDomains`).
 
 ## Environment Variables
 
@@ -156,7 +156,7 @@ In server code, call `functionBaseUrl(slug)` from `@neon/env`. **Before you call
 
 ## Connecting to Postgres
 
-Use Drizzle (or another ORM) on node-postgres (`pg`), not Neon's serverless driver. Create one pool **at module scope** with a small `max` (e.g. `5`) and call `attachDatabasePool(pool)` (`@neon/functions` 0.8.0 or later) right after it, or an idle disconnect crashes the isolate. Use `DATABASE_URL_UNPOOLED` for migrations, `LISTEN`/`NOTIFY`, and long transactions. **Before you write database code in a function, read [references/postgres.md](references/postgres.md).**
+Use Drizzle (or another ORM) on node-postgres (`pg`), not Neon's serverless driver. Create one pool **at module scope** with a small `max` (e.g. `5`) and call `attachDatabasePool(pool)` (`@neon/functions` 0.8.0 or later) right after it, or an idle disconnect crashes the isolate. Use `DATABASE_URL_UNPOOLED` for migrations, `LISTEN`/`NOTIFY`, and long transactions. **Before you write database code in a function, read [references/postgres.md](references/postgres.md).** For a Python function, read [Connecting to Postgres](references/python.md#connecting-to-postgres) in python.md too.
 
 ## Timeouts and Runtime Limits
 
@@ -215,7 +215,7 @@ Logs are scoped to a single branch, so pass `--branch` when the deployed functio
 
 A Node function is a long-lived Node.js process running a web-standard request/response handler, so standard Node integration SDKs work unchanged (a Python function is a long-lived ASGI app, so Python SDKs with ASGI support work too). Initialize them once at module load, gated on an env var so local dev and unconfigured branches stay a no-op, and pass secrets via `--env` or `neon.ts` `env`.
 
-- **Sentry** — error monitoring across the HTTP framework, the function runtime, and an agent's own caught/fallback failures (the long-running case Functions target): see [references/sentry.md](references/sentry.md).
+- **Sentry** — error monitoring across the HTTP framework, the function runtime, and an agent's own caught/fallback failures (the long-running case Functions target): see [references/sentry.md](references/sentry.md), which is written for Node functions.
 - **Mastra Studio (Mastra Cloud)** — run a Mastra agent on a function and ship its traces to a Studio project for observability: see [references/mastra-studio.md](references/mastra-studio.md).
 
 ## Neon Documentation

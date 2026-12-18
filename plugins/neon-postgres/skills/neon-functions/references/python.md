@@ -4,7 +4,7 @@
 
 A Python function is an [ASGI](https://asgi.readthedocs.io/) app in a [uv](https://docs.astral.sh/uv/) project: a directory with a `pyproject.toml` and a `uv.lock`. It runs on CPython 3.14 on Linux arm64 (runtime `python314`), with the same 2048 MiB of memory, public URL, branch-scoped deploys, injected variables, and 15-minute limits as a Node function. Any ASGI 3 framework works: FastAPI, Starlette, Litestar, Quart, or Django through its `asgi.py`. A WSGI app needs a wrapper (see [WSGI apps](#wsgi-apps-flask)).
 
-Python functions need a Neon CLI release with Python support. Install the latest with `npm install -g neon@latest`, and install uv. The CLI downloads its own uv and Python 3.14 the first time it packages a function, and `NEON_UV` points it at a uv you provide.
+Python functions need a Neon CLI release with Python support. Install the latest with `npm install -g neon@latest`. Install uv too, for `uv add`, `uv lock`, and local runs. To package a function, the CLI downloads its own uv and Python 3.14 the first time, and `NEON_UV` points it at a uv you provide instead.
 
 ### Start a project
 
@@ -100,12 +100,14 @@ A deploy copies the function's directory (files git ignores stay out), runs `bui
 
 ### Run locally
 
-`neon dev` doesn't run Python functions yet: it skips them with a warning and serves the Node ones. Run the app with uvicorn from its directory, with the branch's variables from the file `neon env pull` wrote next to `neon.ts` (`.env.local` or `.env`):
+`neon dev` doesn't run Python functions yet: it skips them with a warning and serves the Node ones. Run the app with uvicorn from its directory, with the branch's variables from the file `neon env pull` wrote next to `neon.ts`. That's an existing `.env`, else `.env.local`, so pass `../../.env` instead when that's the one:
 
 ```bash
 cd functions/python
-uv run --env-file ../../.env.local --with uvicorn uvicorn main:app --reload
+uv run --env-file ../../.env.local --with 'uvicorn[standard]' uvicorn main:app --reload
 ```
+
+`uvicorn[standard]` brings the WebSocket support uvicorn needs locally. The Neon runtime doesn't need it.
 
 ## Dependencies
 
@@ -121,9 +123,9 @@ Dependencies come from `uv.lock`, installed for Linux arm64 and Python 3.14. Add
 - **Lifespan runs.** Startup runs when the function loads, before its first request, and shutdown runs when the function is evicted, followed by `atexit` handlers. Open pools and clients in lifespan startup and close them in shutdown. Don't rely on signal handlers.
 - **Requests run concurrently in one process,** each in its own asyncio task, and the process is reused across requests. Module and lifespan state is per-instance and lost on eviction, as in Node: persist what matters in Postgres. Prefer `async def` endpoints. A blocking call in an `async def` endpoint stalls every request on the instance.
 - **Logs.** `print()` and `logging` output become the function's log records, with `logging` levels, a traceback as one record. Read them with `neon logs query --source function`.
-- **Work after the response.** The VM can be reclaimed once the response is sent. FastAPI and Starlette `BackgroundTasks` keep it alive until they finish, up to 15 minutes. A task you start with `asyncio.create_task` and don't await isn't tracked and can be cut short, so await it before responding or use `BackgroundTasks`. Commit required writes before responding.
+- **Work after the response.** The VM can be reclaimed once the response is sent, unless the app's ASGI call is still running: work the framework runs inside the call after sending the response keeps the VM alive until it finishes, up to 15 minutes. That covers FastAPI and Starlette `BackgroundTasks` and Litestar's `background` tasks. A detached task, such as one you start with `asyncio.create_task` and don't await, or Quart's `add_background_task`, isn't tracked and can be cut short, so await it before responding or use one of those. Commit required writes before responding.
 - **WebSockets** work through the framework's ASGI WebSocket support, with the same limits and rules as Node: heartbeat, [fan-out across isolates](websockets.md#fan-out-across-isolates-do-not-skip-this), and client reconnect. SSE is a streaming response (`StreamingResponse` with `text/event-stream`). Read [websockets.md](websockets.md) and [sse.md](sse.md) for the patterns. Their code is TypeScript, but the rules are the same.
-- **Errors.** An exception before the response starts returns 502. After it starts, the connection is cut.
+- **Errors.** An unhandled exception before the response starts returns 502, with the traceback in the logs. Frameworks that catch exceptions and answer first return their own status instead: FastAPI and Starlette send 500. After the response starts, the connection is cut.
 - **Environment variables** are in `os.environ`: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, the other injected variables, and the `env` you declare in `neon.ts` (see [environment-variables.md](environment-variables.md)). `@neon/env` and `@neon/functions` are Node packages, so read the variables directly.
 
 ### WSGI apps (Flask)
@@ -152,31 +154,86 @@ Use the pooled `DATABASE_URL` for request traffic and `DATABASE_URL_UNPOOLED` fo
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from psycopg_pool import AsyncConnectionPool
-
-pool = AsyncConnectionPool(os.environ["DATABASE_URL"], min_size=1, max_size=5, open=False)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await pool.open()
+    app.state.pool = AsyncConnectionPool(
+        os.environ["DATABASE_URL"],
+        min_size=1,
+        max_size=5,
+        open=False,
+        # The pooled URL runs in transaction mode, where server-side prepared
+        # statements don't carry over from one transaction to the next.
+        kwargs={"prepare_threshold": None},
+        # Replace a connection that dropped while idle before handing it out.
+        check=AsyncConnectionPool.check_connection,
+    )
+    await app.state.pool.open()
     yield
-    await pool.close()
+    await app.state.pool.close()
 
 
 app = FastAPI(lifespan=lifespan)
 
 
 @app.get("/todos")
-async def list_todos():
-    async with pool.connection() as conn:
+async def list_todos(request: Request):
+    async with request.app.state.pool.connection() as conn:
         cur = await conn.execute("SELECT id, text FROM todos ORDER BY id")
         return [{"id": id, "text": text} for id, text in await cur.fetchall()]
 ```
 
-Keep `max_size` small: each instance keeps its own pool, so connections scale with the number of live instances. SQLAlchemy (on `psycopg` or `asyncpg`) and Django's database layer work the same way, from `DATABASE_URL`. Authenticate callers and authorize access to rows before querying, as for any Function ([Production hardening](production-hardening.md)).
+Keep `max_size` small: each instance keeps its own pool, so connections scale with the number of live instances.
+
+With SQLAlchemy, use the `psycopg` dialect. A plain `postgresql://` URL selects `psycopg2`, and SQLAlchemy's `asyncpg` dialect rejects the URL's `sslmode` and `channel_binding` parameters, so rewrite the scheme:
+
+```python
+import os
+
+from sqlalchemy.ext.asyncio import create_async_engine
+
+engine = create_async_engine(
+    os.environ["DATABASE_URL"].replace("postgresql://", "postgresql+psycopg://", 1),
+    pool_size=5,
+    pool_pre_ping=True,
+    connect_args={"prepare_threshold": None},
+)
+```
+
+Django doesn't read `DATABASE_URL`. Set `DATABASES` from it in the settings, for example with `dj-database-url` (`uv add dj-database-url psycopg`), and turn off server-side cursors, which the pooled URL's transaction mode breaks. Django's ASGI handler has no lifespan, so it opens its own connections rather than a pool you open at startup:
+
+```python
+import os
+
+import dj_database_url
+
+DATABASES = {
+    "default": {
+        **dj_database_url.parse(os.environ["DATABASE_URL"]),
+        "DISABLE_SERVER_SIDE_CURSORS": True,
+    }
+}
+```
+
+Authenticate callers and authorize access to rows before querying, as for any Function ([Production hardening](production-hardening.md)).
 
 ## Function Triggers
 
-A [Function Trigger](function-triggers.md) POSTs JSON to a Python function the same way. The delivery carries an `x-neon-trigger-invocation-id` header equal to the body's `invocation_id`. Neon's router removes `x-neon-*` headers that clients send, so on Neon a request whose header matches its body's `invocation_id` came from a trigger. Answer 401 when the header is missing or doesn't match, and 400 when the body isn't a delivery. The same delivery can arrive more than once with the same `invocation_id`, so use it to drop duplicates. With Django, read the header from `request.scope["headers"]` rather than `request.headers`, which older releases build by merging `_` and `-` in header names.
+A [Function Trigger](function-triggers.md) POSTs JSON to a Python function the same way. The delivery carries an `x-neon-trigger-invocation-id` header equal to the body's `invocation_id`. Neon's router removes `x-neon-*` headers that clients send, so on Neon a request whose header matches its body's `invocation_id` came from a trigger. Answer 401 when the header is missing or doesn't match, and 400 when the body isn't a delivery. The same delivery can arrive more than once with the same `invocation_id`, so use it to drop duplicates. With Django, read the header from `request.scope["headers"]` rather than `request.headers`, which older releases build by merging `_` and `-` in header names. A WSGI app behind `a2wsgi` gets the same merge, because WSGI turns `-` into `_`, so a client could send `x_neon_trigger_invocation_id`, which the router doesn't remove, and pass the check. Drop header names that contain `_` before the app sees them:
+
+```python
+class DropUnderscoreHeaders:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] in ("http", "websocket"):
+            scope = {**scope, "headers": [(k, v) for k, v in scope["headers"] if b"_" not in k]}
+        await self.app(scope, receive, send)
+
+
+app = DropUnderscoreHeaders(WSGIMiddleware(flask_app))
+```
