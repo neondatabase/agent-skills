@@ -11,10 +11,10 @@ Python functions need a Neon CLI release with Python support. Install the latest
 Scaffold a FastAPI function from the Function Registry:
 
 ```bash
-neon functions new python
+neon functions new python --yes
 ```
 
-It writes `functions/python/pyproject.toml` and `functions/python/main.py`, runs `uv lock`, and declares the function in `neon.ts` (creating it when missing):
+It writes `functions/python/pyproject.toml` and `functions/python/main.py`, locks it with `uv lock` (asked in a terminal; `--yes` or `--install` without one), and declares the function in `neon.ts` (creating it when missing):
 
 ```python
 # functions/python/main.py
@@ -96,7 +96,7 @@ neon functions get api     # invocation_url is the public URL
 
 To deploy one function without `neon.ts`, pass the runtime: `neon functions deploy api --runtime python314 --src ./api --entrypoint main:app` (`--src` defaults to the current directory, `--entrypoint` to `main:app`; `--build` and `--env KEY=VALUE` are optional). Without `--runtime python314` the command treats the directory as a Node function.
 
-A deploy copies the function's directory (files git ignores stay out), runs `build` in the copy, installs the `uv.lock` dependencies, checks that the entrypoint's module is in the bundle, compiles bytecode, and uploads a ZIP. Your directory is never written to.
+A deploy copies the function's directory (files git ignores stay out, and so do `.env` files, even tracked ones, since the function's environment comes from `neon.ts`), runs `build` in the copy, installs the `uv.lock` dependencies, checks that the entrypoint's module is in the bundle, compiles bytecode, and uploads a ZIP. Your directory is never written to.
 
 ### Run locally
 
@@ -217,8 +217,8 @@ DATABASES = {
         "DISABLE_SERVER_SIDE_CURSORS": True,
     }
 }
-# The function's host suffix (Neon injects it; neon env pull writes it locally),
-# local runs, and any custom domains.
+# The function's host suffix (Neon injects it; neon env pull writes it locally)
+# and local runs. Add your custom domains.
 ALLOWED_HOSTS = [os.environ.get("NEON_FUNCTION_HOST_SUFFIX", ""), "localhost", "127.0.0.1"]
 DEBUG = False
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
@@ -252,4 +252,4 @@ async def on_trigger(request: Request):
     return {"bucket": delivery.data.bucket_name, "key": delivery.data.object_key}
 ```
 
-It takes `request.headers` from FastAPI, Starlette, Django or Flask, or the ASGI scope's `headers`. Neon removes `x-neon-*` headers that clients send, also when they spell `-` as `_`, so on Neon a valid delivery came from a trigger. Off Neon anyone can send the header, so there the check proves nothing. The same delivery can arrive more than once with the same `invocation_id`, so use it to drop duplicates.
+Pass `request.headers` from FastAPI or Starlette. From Django, pass `request.scope["headers"]`, since older Django releases merge `_` and `-` in `request.headers`. A trigger posts to the function's `/` unless it sets `functionPath`, so declare this one with `functionPath: "/on-trigger"` ([function-triggers.md](function-triggers.md)). Neon removes `x-neon-*` headers that clients send, also when they spell `-` as `_`, so on Neon a valid delivery came from a trigger. Off Neon anyone can send the header, so there the check proves nothing. The same delivery can arrive more than once with the same `invocation_id`, so use it to drop duplicates.

@@ -130,7 +130,7 @@ The default deploy bundles `source` into one `index.mjs`, which cannot hold a co
 
 ## Python functions
 
-A Python function is an ASGI app (FastAPI, Starlette, Litestar, Quart, or Django's `asgi.py`) in a uv project with a `pyproject.toml` and a `uv.lock`, running on Python 3.14 (`python314`). It needs a Neon CLI release with Python support (`npm install -g neon@latest`) and uv. Start one with `neon functions new python` (a FastAPI template from the Function Registry), or declare an existing project with `neon functions add <slug> --source <dir>`, which finds the app and writes it to `neon.ts`:
+A Python function is an ASGI app (FastAPI, Starlette, Litestar, Quart, or Django's `asgi.py`) in a uv project with a `pyproject.toml` and a `uv.lock`, running on Python 3.14 (`python314`). It needs a Neon CLI release with Python support (`npm install -g neon@latest`) and uv. Start one with `neon functions new python --yes` (a FastAPI template from the Function Registry; `--yes` also runs `uv lock` without a terminal), or declare an existing project with `neon functions add <slug> --source <dir>`, which finds the app and writes it to `neon.ts`:
 
 ```typescript
 functions: {
