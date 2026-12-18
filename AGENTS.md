@@ -19,7 +19,7 @@ Rules to keep in mind when touching these files:
 - Only immediate children of `skills/` are discovered, and each `SKILL.md` frontmatter `name` must match its directory.
 - Hooks, agents, commands, LSP servers, and the `marketplace.json` catalogs are **not** portable v1 components. Hooks and the rest belong inside a plugin under `plugins/`; the catalogs stay at the repo root in `.claude-plugin/` and `.cursor-plugin/`, where Claude Code and Cursor look for them, and point back into `plugins/`. v1 only claims `plugin.json`, `mcp.json`, and `skills/`, so conforming clients ignore those extra root directories.
 - [`kimi.plugin.json`](kimi.plugin.json) is Kimi Code's own manifest and is not a v1 component either, so the closed-schema rule above does not apply to it. It declares `skills` and `mcpServers` inline — nonconforming at the top level of a v1 manifest, but necessary because Kimi does not read `mcp.json` — and it points at the same `skills/` directory, so it needs no vendoring. Conforming v1 clients ignore it, the same way they ignore the catalogs.
-- [`plugins/antigravity/.antigravity-plugin/plugin.json`](plugins/antigravity/.antigravity-plugin/plugin.json) is Antigravity's Marketplace manifest and [`plugins/antigravity/mcp_config.json`](plugins/antigravity/mcp_config.json) is its native MCP configuration. Neither is a v1 component. `plugins/antigravity/` is the clean package Antigravity installs: `npm run sync:plugins` copies `skills/` and `assets/` into it, and only the manifest, `mcp_config.json`, `README.md`, `assets/`, and `skills/` may live there, so repo-only files such as `evals/` never ship. Keep Antigravity-only metadata and configuration in these files instead of adding nonconforming fields to the portable manifests.
+- [`plugins/antigravity/.antigravity-plugin/plugin.json`](plugins/antigravity/.antigravity-plugin/plugin.json) is Antigravity's Marketplace manifest and [`plugins/antigravity/mcp_config.json`](plugins/antigravity/mcp_config.json) is its native MCP configuration. Neither is a v1 component. `plugins/antigravity/` is the clean package Antigravity installs: `npm run sync:plugins` copies `skills/`, the logo, and `LICENSE` into it, and only the manifest, `mcp_config.json`, `README.md`, `LICENSE`, `assets/`, and `skills/` may live there, so repo-only files such as `evals/` never ship. Keep Antigravity-only metadata and configuration in these files instead of adding nonconforming fields to the portable manifests.
 - [`plugins/minimax/.minimax-plugin/plugin.json`](plugins/minimax/.minimax-plugin/plugin.json) is the MiniMax Plugin manifest, and `plugins/minimax/` is the clean package submitted to the MiniMax Plugin Marketplace (MiniMax Code on desktop and MiniMax Agent in the cloud) in MiniMax's [Plugin V1 format](https://github.com/MiniMax-AI/minimax-code/blob/main/docs/plugins/package-format-v1.md). Neither is a v1 component. MiniMax's format differs from the others:
   - The manifest lists each skill by path. `npm run sync:plugins` writes that `skills` list along with the skill copies, so don't edit it by hand.
   - The Neon MCP Server needs the user to sign in, so MiniMax connects it as an **App** through its Connector: [`plugins/minimax/neon.app.json`](plugins/minimax/neon.app.json) names only the Connector `provider`, MiniMax stores the endpoint and OAuth settings, and `mcpServers` stays `[]`.
@@ -225,9 +225,11 @@ Use the skills-ref tool to validate your skills:
 ```bash
 npm ci --ignore-scripts
 npm run validate:skills
-# or the full CI gate:
+# or all npm validation checks:
 npm run validate:ci
 ```
+
+The `Validate` job also runs `agy plugin validate --strict plugins/antigravity` with the Antigravity CLI pinned in `.github/workflows/validate.yml`.
 
 You can also validate a single skill directly:
 
