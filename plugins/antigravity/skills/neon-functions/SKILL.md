@@ -35,8 +35,6 @@ If the app needs a new Node.js backend on Neon, use a Function even for a single
 
 Use `waitUntil` only for best-effort work after the response. Commit required writes before responding or enqueue them for durable delivery.
 
-[Jobs to build as a Function](references/jobs.md) maps common requests (payments, webhooks, daily jobs, uploads, AI features, email, bots, MCP servers) to how to build each one and the registry template to start from.
-
 ## Availability
 
 Check this precondition before setting anything up: Neon Functions is currently available in `aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, and `aws-ap-southeast-1`. Confirm the user's Neon project is in one of these regions.
@@ -57,6 +55,8 @@ Before exposing production routes, read [Production hardening](references/produc
 Pick by caller: trusted app server, Function Trigger, or public consumer. Keep long browser streams on the client-direct JWT path unless a verified streaming-compatible proxy is required. Authentication rejects application work; requests to the native URL still reach the Function.
 
 ## Setup
+
+Before you write a Function from scratch, run `neon functions templates list` and start from the closest template. Templates cover common jobs, for example `rest-api-postgres`, `authenticated-api`, `receive-webhooks`, `send-daily-report`, `presigned-uploads`, and `mcp-oauth`. `neon functions new <id> --install` copies the template to `functions/<slug>`, declares it in `neon.ts`, installs its dependencies, and lists its secrets in `.env.example`. If no template fits, start from `basic` or write the handler as shown below.
 
 Functions are declared in `neon.ts` (see the `neon` skill for the branch-first workflow and `neon.ts` basics). Add `@neon/config` and declare functions under `functions`, keyed by **slug**:
 

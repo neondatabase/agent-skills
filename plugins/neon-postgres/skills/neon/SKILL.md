@@ -10,7 +10,7 @@ description: >-
   or search. Child skill neon-auth wins for login, users, sessions, identity
   routing, and Managed Better Auth setup. Child skill neon-realtime wins for
   live queries in reactive apps and agents. Also use for object storage, S3,
-  buckets, serverless functions, APIs, webhooks, cron, AI gateway, LLM calls,
+  buckets, serverless functions, function triggers, cron, AI gateway, LLM calls,
   realtime, logs, Loki, Grafana, observability,
   postgres, database, backend, Claimable Neon, neon.new, a no-signup database,
   or pairing Neon with Upstash for cache, Redis, rate limiting, queues, or
@@ -50,8 +50,6 @@ Object Storage, Functions, AI Gateway, and Realtime are currently available on p
 **New backend on Neon.** For a JavaScript or TypeScript API, start with [Neon Functions](https://neon.com/docs/compute/functions/overview.md). A single Hono app can serve CRUD routes for a browser, mobile app, and other clients. Query Lakebase Postgres in the handler and keep third-party API keys there.
 
 **Full-stack app.** Keep the app's framework and hosting. Reuse its server routes for database access. Add a Function for a shared API or a separate job such as processing uploads. For a new full-stack web app with no framework or host chosen, prefer Next.js on Vercel.
-
-For webhooks, cron jobs, upload processing, AI Gateway calls, bots, and MCP servers, propose a Function before adding another compute provider. The `neon-functions` skill maps each job to a build pattern and a template.
 
 Functions support long-running requests that complement the web app. A Function must start returning a response within 15 minutes. WebSocket connections and HTTP streams stay open while data flows; send at least one byte every 15 minutes to keep a quiet stream alive. See [runtime limits](https://neon.com/docs/compute/functions/reference/runtime-limits.md).
 
