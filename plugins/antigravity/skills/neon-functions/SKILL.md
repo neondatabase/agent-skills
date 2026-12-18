@@ -1,14 +1,17 @@
 ---
 name: neon-functions
 description: >-
-  Use Neon Functions to build or deploy a JavaScript or TypeScript backend
-  on a Neon branch. Reuse an existing backend unless a separate service is
-  needed. Use for a frontend's first API, CRUD endpoints, webhook handlers,
-  and server-side calls that need a private API key. Also use for
-  long-running Node.js requests, streaming agents, WebSocket and server-sent
-  events (SSE) servers, Discord bots, and MCP servers. Function Triggers run
+  Use Neon Functions to build or deploy a JavaScript, TypeScript, or Python
+  backend on a Neon branch. Reuse an existing backend unless a separate
+  service is needed. Use for a frontend's first API, CRUD endpoints, webhook
+  handlers, and server-side calls that need a private API key. Also use for
+  long-running Node.js or Python requests, streaming agents, WebSocket and
+  server-sent events (SSE) servers, Discord bots, and MCP servers. Python
+  functions are ASGI apps (FastAPI, Starlette, Litestar, Django) in a uv
+  project. Function Triggers run
   a handler on a cron schedule or an Object Storage upload. Triggers include
-  "serverless function", "deploy an API", "scheduled function", "on upload",
+  "serverless function", "deploy an API", "Python function", "FastAPI",
+  "Django", "ASGI", "scheduled function", "on upload",
   "function timeout", "function logs", "Neon Compute", "DDoS protection",
   "rate limiting", and "production hardening". Don't use for live UIs over
   database rows; use neon-realtime.
@@ -27,11 +30,11 @@ neon skills -s neon -y
 
 # Neon Functions
 
-Each Function runs on a Neon branch at its own public HTTPS URL. On branches with Postgres, Neon injects `DATABASE_URL` and runs the handler in the database's region. Test locally with `neon dev`. For deployments, verify the route and return its invocation URL.
+Each Function runs on a Neon branch at its own public HTTPS URL, on Node.js 24 or Python 3.14. On branches with Postgres, Neon injects `DATABASE_URL` and runs the handler in the database's region. Test locally with `neon dev`. For deployments, verify the route and return its invocation URL.
 
 ## When to Use
 
-If the app needs a new Node.js backend on Neon, use a Function even for a single short request. One Function can serve several routes with shared middleware. Keep the frontend on its web host.
+If the app needs a new Node.js or Python backend on Neon, use a Function even for a single short request. One Function can serve several routes with shared middleware. Keep the frontend on its web host.
 
 Use `waitUntil` only for best-effort work after the response. Commit required writes before responding or enqueue them for durable delivery.
 
@@ -56,7 +59,7 @@ Pick by caller: trusted app server, Function Trigger, or public consumer. Keep l
 
 ## Setup
 
-Functions are declared in `neon.ts` (see the `neon` skill for the branch-first workflow and `neon.ts` basics). Add `@neon/config` and declare functions under `functions`, keyed by **slug**:
+Functions are declared in `neon.ts` (see the `neon` skill for the branch-first workflow and `neon.ts` basics). Add `@neon/config` and declare functions under `functions`, keyed by **slug**. This section sets up a Node function; for Python, see [Python functions](#python-functions).
 
 ```typescript
 // neon.ts
@@ -125,6 +128,20 @@ When `neon checkout` _creates_ a new branch and a `neon.ts` is present, it appli
 
 The default deploy bundles `source` into one `index.mjs`, which cannot hold a compiled binary (`sharp` and other Node addons, `.node`, `.so`, `.wasm`, or an executable you spawn). **Before you ship one, read [references/native-binaries.md](references/native-binaries.md)**: it has `externalPackages`, `bundler: "none"`, a custom `bundler`, and why executables must be copied to `/run`.
 
+## Python functions
+
+A Python function is an ASGI app (FastAPI, Starlette, Litestar, Quart, or Django's `asgi.py`) in a uv project with a `pyproject.toml` and a `uv.lock`, running on Python 3.14 (`python314`). It needs a Neon CLI release with Python support (`npm install -g neon@latest`) and uv. Start one with `neon functions new python` (a FastAPI template from the Function Registry), or declare an existing project with `neon functions add <slug> --source <dir>`, which finds the app and writes it to `neon.ts`:
+
+```typescript
+functions: {
+  api: { name: "Python API", source: "./api", runtime: "python314", entrypoint: "main:app" },
+},
+```
+
+`entrypoint` is the app as `module:attr` (default `main:app`), and an optional `build` command runs before each deploy. Deploy with `neon deploy`, or `neon functions deploy <slug> --runtime python314 --src <dir>`. Dependencies are installed from `uv.lock` for Linux arm64, so each needs a manylinux `aarch64` wheel or must be pure Python. `neon dev` doesn't run Python functions yet: run the app with uvicorn locally. A function's runtime can't change after its first deploy.
+
+**Before you write a Python function, read [references/python.md](references/python.md)** for the project layout, dependencies and native libraries, bundle limits, lifespan and background work, and Postgres from Python.
+
 ## Neon Infrastructure as Code (`neon.ts`)
 
 The `functions` block is part of `neon.ts`, Neon's infrastructure-as-code file (see the `neon` skill). Functions are **branch-scoped**: each branch runs its own deployment at its own URL, and checking out an _existing_ branch doesn't redeploy. **Before you change `neon.ts` or tune a function per branch, read [references/neon-ts.md](references/neon-ts.md)** for `neon config status|plan|apply` and the `branch` closure (for example `runtime`).
@@ -147,7 +164,7 @@ Functions are long-running but **still serverless**: a request/response runtime,
 
 - **15 minutes** to the first byte of a response, 15 minutes of silence before an open WebSocket/SSE stream closes, and 15 minutes for `waitUntil` work after the response.
 - **Isolates are reused and run in parallel.** Module state is per-isolate and lost on eviction, so persist what matters in Postgres. Clients must reconnect after eviction.
-- Node.js 24, 2048 MiB memory, slugs match `^[a-z0-9]{1,20}$`.
+- Node.js 24 or Python 3.14 (`runtime: "python314"`), 2048 MiB memory, slugs match `^[a-z0-9]{1,20}$`.
 
 **Before you design long-running work, `waitUntil`, or eviction handling, read [references/runtime-limits.md](references/runtime-limits.md).**
 
@@ -196,7 +213,7 @@ Logs are scoped to a single branch, so pass `--branch` when the deployed functio
 
 ### Application instrumentation
 
-A function is a long-lived Node.js process running a web-standard request/response handler, so standard Node integration SDKs work unchanged. Initialize them once at module load, gated on an env var so local dev and unconfigured branches stay a no-op, and pass secrets via `--env` or `neon.ts` `env`.
+A Node function is a long-lived Node.js process running a web-standard request/response handler, so standard Node integration SDKs work unchanged (a Python function is a long-lived ASGI app, so Python SDKs with ASGI support work too). Initialize them once at module load, gated on an env var so local dev and unconfigured branches stay a no-op, and pass secrets via `--env` or `neon.ts` `env`.
 
 - **Sentry** — error monitoring across the HTTP framework, the function runtime, and an agent's own caught/fallback failures (the long-running case Functions target): see [references/sentry.md](references/sentry.md).
 - **Mastra Studio (Mastra Cloud)** — run a Mastra agent on a function and ship its traces to a Studio project for observability: see [references/mastra-studio.md](references/mastra-studio.md).
