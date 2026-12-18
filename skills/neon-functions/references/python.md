@@ -100,7 +100,7 @@ A deploy copies the function's directory (files git ignores stay out, and so do 
 
 ### Run locally
 
-`neon dev` doesn't run Python functions yet: it skips them with a warning and serves the Node ones. Run the app with uvicorn from its directory, with the branch's variables from the file `neon env pull` wrote next to `neon.ts`. That's an existing `.env`, else `.env.local`, so pass `../../.env` instead when that's the one:
+`neon dev` doesn't run Python functions yet: it skips them with a warning and serves the Node ones. Run the app with uvicorn from its directory, with the branch's variables from the file `neon env pull` wrote next to `neon.ts`. That's an existing `.env`, else `.env.local`, so pass `../../.env` instead when that's the one. `env pull` writes only Neon's variables, so also keep every key the function declares under `env` in `neon.ts` in that file, as for Node functions:
 
 ```bash
 cd functions/python
@@ -252,4 +252,4 @@ async def on_trigger(request: Request):
     return {"bucket": delivery.data.bucket_name, "key": delivery.data.object_key}
 ```
 
-Pass `request.headers` from FastAPI or Starlette. From Django, pass `request.scope["headers"]`, since older Django releases merge `_` and `-` in `request.headers`. A trigger posts to the function's `/` unless it sets `functionPath`, so declare this one with `functionPath: "/on-trigger"` ([function-triggers.md](function-triggers.md)). Neon removes `x-neon-*` headers that clients send, also when they spell `-` as `_`, so on Neon a valid delivery came from a trigger. Off Neon anyone can send the header, so there the check proves nothing. The same delivery can arrive more than once with the same `invocation_id`, so use it to drop duplicates.
+Pass `request.headers` from FastAPI or Starlette. From Django, pass `request.scope["headers"]`, since older Django releases merge `_` and `-` in `request.headers`. A trigger posts to the function's `/` unless it sets `functionPath`, so declare this one with `functionPath: "/on-trigger"` ([function-triggers.md](function-triggers.md)). In Django, give `functionPath` the route's exact path, trailing slash included, and mark the view `@csrf_exempt`: Django's CSRF check would refuse every delivery, and the delivery check replaces it. Neon removes `x-neon-*` headers that clients send, also when they spell `-` as `_`, so on Neon a valid delivery came from a trigger. Off Neon anyone can send the header, so there the check proves nothing. The same delivery can arrive more than once with the same `invocation_id`, so use it to drop duplicates.
