@@ -47,7 +47,7 @@ On [Claimable Neon](references/claimable-neon.md) projects, Functions, Object St
 
 ## Architecture: How to Use Neon
 
-Neon provides a complete backend for web, mobile, desktop, and AI applications. Use services individually or branch them together for development, testing, and preview deployments.
+Use Neon services individually or branch them together for development, testing, and previews.
 
 **Building applications.** Use Neon Functions to run JavaScript and TypeScript application code, from individual endpoints to complete applications. A single Function can handle server-side rendering (SSR), serve [static assets](references/static-pages.md), expose APIs, and run application logic alongside Lakebase Postgres. Functions scale to zero when idle and support both short requests and long-running compute.
 
@@ -55,11 +55,11 @@ Neon provides a complete backend for web, mobile, desktop, and AI applications. 
 
 **Agents and streaming.** Functions can run agent loops, host MCP servers, and maintain persistent WebSocket and server-sent event (SSE) connections. For long agent or image streams, have the client call the Function directly with a short-lived JWT. See `neon-functions` for authentication and runtime limits.
 
-**Framework & platform integrations.** Neon works particularly well with Next.js on Vercel, as well as other frameworks and platforms such as TanStack Start, Nuxt, SvelteKit, Netlify, and Cloudflare. Full-stack applications can use Neon Functions for part or all of their backend, alongside framework route handlers and server functions that access Neon services directly.
+**Frameworks and platforms.** Neon works well with Next.js on Vercel and with TanStack Start, Nuxt, SvelteKit, Netlify, and Cloudflare. A full-stack app can run all or part of its backend on Neon Functions, and its framework route handlers and server functions can call Neon services directly.
 
 ## Building with Neon
 
-Inspect the repo before provisioning. Identify what the app needs and what's already in place.
+Inspect the repo before provisioning.
 
 1. Map the requested capabilities to the table below.
 2. Reuse existing `.neon` and `neon.ts` settings, database connections, drivers, and ORMs.
@@ -85,7 +85,7 @@ New projects are created in AWS regions. Prefer pooled `DATABASE_URL` for applic
 | Application backends, server-side logic, HTTP APIs, webhooks | `neon-functions`, querying Postgres where needed |
 | Generic REST endpoints | Function or existing handler, not Data API |
 | Cron, scheduled tasks, processing Object Storage uploads | Function Triggers |
-| AI agents, long-running agents, agent loops | Functions with AI Gateway for model calls |
+| AI agents and long-running agent loops | Functions with AI Gateway for model calls |
 | Streaming HTTP responses, custom WebSocket or SSE push | Functions |
 | MCP server | `neon-functions`, unless the user asks to deploy it elsewhere |
 | Live queries for realtime, reactive apps and agents; optimistic mutations | `neon-realtime` (`preview.realtime` in `neon.ts`) |

@@ -147,7 +147,7 @@ When adding pagination, check whether the consuming client already supports pagi
 
 Look for queries with extremely high call counts relative to other queries. Common examples: configuration tables, category lists, feature flags, user role definitions.
 
-**Fix:** Reuse a cache the app already has. In a Neon Function, a module-level cache with a short TTL can serve repeated reads within one isolate. Each isolate starts with an empty cache. For a cache shared across instances, a serverless Redis such as [Upstash Redis](https://upstash.com/docs/redis) works from serverless and edge runtimes without connection management.
+**Fix:** Reuse the app's cache. Otherwise, in a Neon Function, start with a short-TTL module-level cache per isolate. Use [Upstash Redis](https://upstash.com/docs/redis) or another shared store when instances need the same cache.
 
 ### Application-side aggregation
 

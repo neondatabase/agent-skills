@@ -74,7 +74,7 @@ Set `Content-Type` and `Cache-Control` on `PutObject`. Give each version a new k
 
 ### Processing uploaded files
 
-Use a Function Trigger (`type: "storage_object_created"`) to invoke a Neon Function when a new object lands in a bucket. For example, set `prefix: "uploads/"` to process incoming images and write thumbnails under `thumbnails/` so the output doesn't trigger the Function again. The same pattern works for extracting document text, processing datasets, or indexing files for semantic search. Neon can retry deliveries. Make the handler idempotent so a repeated event doesn't duplicate work or records. See `references/function-triggers.md` in `neon-functions` for configuration and handler examples.
+Use a Function Trigger (`type: "storage_object_created"`) to invoke a Neon Function when a new object lands in a bucket. For example, set `prefix: "uploads/"` to process incoming images and write thumbnails under `thumbnails/` so the output doesn't trigger the Function again. The same pattern works for extracting document text, processing datasets, or indexing files for semantic search. Make the handler idempotent because Neon retries failed deliveries. See `references/function-triggers.md` in `neon-functions` for configuration and handler examples.
 
 ## Setup
 
@@ -108,7 +108,7 @@ neon config plan     # dry-run diff of what apply would change
 neon config apply    # create the declared buckets  (neon deploy is an alias)
 ```
 
-Buckets are **branch-scoped**: when a `neon.ts` is present, `neon checkout` applies the policy as it _creates_ a branch, so a fresh preview/CI branch comes up with its buckets already provisioned (and copy-on-write objects inherited from the parent). Checking out an _existing_ branch doesn't reconcile it — run `neon deploy` to apply changes. By default, `config apply`, `deploy`, `link`, and `checkout` also pull the branch's S3 credentials into `.env` if it exists, otherwise `.env.local`.
+Buckets are **branch-scoped**: when a `neon.ts` is present, `neon checkout` applies the policy as it _creates_ a branch, so a fresh preview/CI branch comes up with its buckets already provisioned (and copy-on-write objects inherited from the parent). Checking out an _existing_ branch doesn't reconcile it — run `neon deploy` to apply changes. `config apply`, `deploy`, `link`, and `checkout` also pull the branch's S3 credentials into the project's env file (`neon env pull --help` shows which file). They skip Object Storage when that file already holds `AWS_*` keys that aren't Neon's.
 
 ## Environment Variables
 
@@ -210,7 +210,7 @@ const url = await getSignedUrl(
 
 ## Pairing Storage with the Database on a Branch
 
-The canonical pattern: an agent generates an image → `PutObject` into the `images` bucket → a row is inserted in Postgres → a presigned URL is returned on read. Store the bucket **key** (not the bytes) in a Postgres column, and presign on read. A preview branch inherits both the row and the object it references.
+Upload generated files with `PutObject`, store their keys (not the bytes) in Postgres, and presign downloads on read. A preview branch inherits both the rows and the objects they reference.
 
 ## CLI Bucket and Object Commands
 
