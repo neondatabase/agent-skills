@@ -131,7 +131,7 @@ The `functions` block is part of `neon.ts`, Neon's infrastructure-as-code file (
 
 ## Environment Variables
 
-Neon injects branch variables and credentials for enabled services (Postgres, Auth, Data API, Object Storage, AI Gateway). Declare your own secrets and any Realtime sealing secret in `neon.ts`. **Before you add or change a Function secret, read [references/environment-variables.md](references/environment-variables.md)** for the variable table and how required values resolve per branch and in `neon dev`.
+Neon injects branch variables and credentials for enabled services (Postgres, Auth, Data API, Object Storage, AI Gateway). Declare your own secrets, readable config variables (`type: "config"`), and any Realtime sealing secret in `neon.ts`. **Before you add or change a Function secret or config variable, read [references/environment-variables.md](references/environment-variables.md)** for the variable table and how required values resolve per branch and in `neon dev`.
 
 ## How to get the function URL
 
