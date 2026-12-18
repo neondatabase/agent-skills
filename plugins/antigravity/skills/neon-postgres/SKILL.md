@@ -333,6 +333,6 @@ Running migrations, dumps, or replication over the pooled connection can fail, a
 
 ### Roles and privileges on Neon
 
-For an app role without `neon_superuser`, run `neon roles create --name app_user --access read_write` (or `--access read_only`). `--access` requires CLI 8.18+; older versions ignore it and create a `neon_superuser` role, as do the Console and API. Before writing custom grants, revoking privileges, deleting another role's Large Objects, managing roles on a branch without a compute, or touching `neon_auth`, read [Roles and privileges](references/roles.md).
+Use CLI 8.18+ for `neon roles create --access read_write` or `read_only`. Older versions silently ignore `--access` and grant `neon_superuser`, as do the Console and API. Before writing custom grants, revoking privileges, deleting another role's Large Objects, managing roles on a branch without a compute, or touching `neon_auth`, read [Roles and privileges](references/roles.md).
 
 See https://neon.com/docs/manage/roles.md and https://neon.com/docs/manage/database-access.md.
