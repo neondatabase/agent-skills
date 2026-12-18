@@ -29,7 +29,6 @@ functions: {
     env: {
       RESEND_API_KEY: { value: process.env.RESEND_API_KEY, required: true },
       SENTRY_DSN: { value: process.env.SENTRY_DSN, required: "default-branch" },
-      LOG_LEVEL: "info",
     },
   },
 }
@@ -41,7 +40,7 @@ functions: {
 | `"default-branch"` | fails before any change | removed from the deployment | runs without it | `string \| undefined` |
 | `false` | removed from the deployment | removed from the deployment | runs without it | `string \| undefined` |
 
-An undefined or empty value counts as unset; put a fallback in `value` (`process.env.X ?? "1"`). `"default-branch"` is the branch Neon marks as default, not a branch name. Add `onUndefined: "skip"` to a `required: false` or `"default-branch"` variable to keep its deployed value instead of removing it, for a value set with `neon functions deploy --env`. Keys `neon.ts` does not declare are left alone.
+An undefined or empty value counts as unset; put a fallback in `value` (`process.env.X ?? "1"`). `"default-branch"` is the branch Neon marks as default, not a branch name. Add `onUndefined: "skip"` to a `required: false` or `"default-branch"` variable to keep its deployed value instead of removing it, for a value set with `neon functions deploy --env` or `--config-var`. Keys `neon.ts` does not declare are left alone.
 
 **Secret or config.** Each variable you set is a write-only **secret** (the default) or a readable **config** variable. The function reads both from `process.env`; only what the API returns differs:
 
@@ -57,13 +56,13 @@ env: {
 },
 ```
 
-`type` needs `neon` 9.19.0 and `@neon/config` 1.16.0 or later; a literal string is always a secret. Never declare a key or token as config: anyone with access to the project can read config values. Every variable set before config existed is a secret. Read back types and config values with `neon functions get <slug> --list-env-variables` (`neon` 9.19.0+); its `-o json` has `secrets` (names) and `config` (name to value).
+`type` needs `neon` 9.19.0 and `@neon/config` 1.16.0 or later; a literal string is always a secret. Never declare a key or token as config, nor a URL that carries one (a webhook or signed URL): anyone with access to the project can read config values. Every variable set before config existed is a secret. Read back types and config values with `neon functions get <slug> --list-env-variables` (`neon` 9.19.0+); with `-o json` it prints the whole function, whose `active_deployment` has `secrets` (names) and `config` (name to value).
 
-A name is one type at a time. Setting a config name as a secret makes it a secret. A secret can't become config in one deploy: `neon deploy` fails with `409 secret_reclassified`. Fix it over two deploys: declare it `{ value: undefined, required: false }` without `type` and `neon deploy` (this deletes the secret), then restore its declaration with `type: "config"` and deploy again. A variable set with `--config-var` but declared in `neon.ts` without `type` turns into a secret on the next `neon deploy`, so declare it with `type: "config"`.
+A name is one type at a time. Setting a config name as a secret makes it a secret. A secret can't become config in one deploy: `neon deploy` fails with `409 secret_reclassified`. Fix it over two deploys: declare it `{ value: undefined, required: false }` without `type` and `neon deploy` (this deletes the secret), then restore its declaration with `type: "config"` and deploy again. Between the two deploys the function runs without the variable, so make the code work without it first or accept that gap. A variable set with `--config-var` but declared in `neon.ts` without `type` turns into a secret on the next `neon deploy` that gives it a value (left unset, it fails that deploy unless it has `onUndefined: "skip"`), so declare it with `type: "config"`.
 
 Prefer a declaration over a string such as `process.env.X!`. A string is validated wherever `neon.ts` is imported, so a function that calls `parseEnv(config, "<slug>")` fails to load when another function's secret is missing from its runtime. A declaration is checked only when a command needs its value.
 
-`neon functions deploy --env KEY=VALUE` is the manual path for secrets, and `--config-var KEY=VALUE` (`neon` X.Y.Z+) for config variables (both repeatable; `--env KEY=` or `--config-var KEY=` deletes a key; unmentioned keys carry over; one name can't go to both flags; `--config-var` on a current secret is the 409 above, so delete it with `--env KEY=` first). Use them for a targeted env update, not a full `neon.ts` apply. Over the API, SDK (`neon.functions.deploy`) or MCP (`deploy_functions`), send secrets in the JSON `environment` part and config in the JSON `config` part.
+`neon functions deploy --env KEY=VALUE` is the manual path for secrets, and `--config-var KEY=VALUE` (`neon` X.Y.Z+) for config variables (both repeatable; `--env KEY=` deletes a secret and `--config-var KEY=` a config variable, and either one on a variable of the other type is refused; unmentioned keys carry over; one name can't go to both flags; `--config-var KEY=VALUE` on a current secret is the 409 above, so delete it with `--env KEY=` first). Use them for a targeted env update, not a full `neon.ts` apply. Over the API, SDK (`neon.functions.deploy`) or MCP (`deploy_functions`), send secrets in the JSON `environment` part and config in the JSON `config` part.
 
 Explicit values override injected defaults. Check the [deployment limits](https://neon.com/docs/compute/functions/environment-variables.md#constraints) for variable count and total size.
 

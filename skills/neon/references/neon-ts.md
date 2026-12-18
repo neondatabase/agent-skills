@@ -57,7 +57,7 @@ neon deploy --env <file>  # apply neon.ts. Pass --env when Function env reads pr
 
 Declare each Function secret as `{ value: process.env.X, required: true }` (`@neon/config` 1.13.0 and `neon` 9.2.0 or later; `@neon/env` 2.1.0 or later for `parseEnv`). An unset required value fails `neon deploy` and `neon dev` before anything changes, and never fails an import of `neon.ts`. Use `required: false` for an optional value, or `required: "default-branch"` for one only the default branch's deployment needs; when unset, either is removed from the deployment unless it also sets `onUndefined: "skip"`. Never coerce a missing value to an empty string: that uploads `""` and deletes the live key. An empty assignment in the file (`KEY=`) counts as unset. Add `type: "config"` (`@neon/config` 1.16.0 and `neon` 9.19.0 or later) to deploy a non-sensitive value as a readable config variable; declarations are write-only secrets by default. See the `neon-functions` skill for the full table and the secret-to-config rules.
 
-Use `neon functions deploy` when you are not applying `neon.ts`: a single function by slug, or a targeted `--env KEY=VALUE` update (that flag is not a file path).
+Use `neon functions deploy` when you are not applying `neon.ts`: a single function by slug, or a targeted `--env KEY=VALUE` update (that flag is not a file path, and sets secrets; use `--config-var KEY=VALUE` for a config variable, which `--env` would turn into a secret).
 
 ### Branch configuration
 
