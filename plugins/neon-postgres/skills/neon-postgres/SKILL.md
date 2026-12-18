@@ -331,14 +331,8 @@ Neon gives you two connection strings for the same database: a **pooled** one (h
 
 Running migrations, dumps, or replication over the pooled connection can fail, and never in a way that names pooling: `prepared statement "s0" already exists` from Prisma Migrate, a `SET search_path` that doesn't persist past its own transaction so the next query reports `relation "mytable" does not exist`, or a write intermittently hitting a read-only transaction (`SQLSTATE 25006`) that a pooled backend inherited from an earlier client. Migration tools generally take both strings at once — Prisma's `directUrl` alongside `url` — so point that at the direct one rather than swapping `DATABASE_URL` and losing pooling for the application. See https://neon.com/docs/connect/connection-pooling.md.
 
-### Least-privilege Postgres roles
+### Roles and privileges on Neon
 
-Standard Postgres semantics apply, with these exceptions:
-
-- **No OS access or true Postgres superuser:** The default admin role inherits `neon_superuser`, which cannot be altered or own databases. For a restricted role, run `neon roles create --name app_user --access read_write` (or `read_only`, CLI 8.18+; older versions ignore `--access`). For custom grants: `CREATE ROLE app_user NOLOGIN PASSWORD '<random alphanumeric>';`, apply `GRANT`s, run `neon roles reset-password app_user`, then `ALTER ROLE app_user LOGIN;`.
-- `neondb_owner` can't revoke grants owned by `cloud_admin`: `PUBLIC` keeps `CONNECT` on `postgres` and `template1` (the `REVOKE` only warns) and `EXECUTE` on `pg_catalog.lo_*`, and on PG 16+ your role's `ADMIN` option on roles it creates is granted by `cloud_admin`. Use a separate Neon project for hard isolation.
-- **Large Objects:** Direct `lo_unlink` on a restricted role's Large Objects fails as `neondb_owner`. Run `BEGIN; GRANT <role> TO neondb_owner; SELECT lo_unlink(<oid>); REVOKE <role> FROM neondb_owner; COMMIT;` in one transaction while keeping the role `NOLOGIN`.
-- **Compute-less branches:** Control-plane role resets and SQL `ALTER ROLE` statements require an attached read-write compute and do not create one automatically. Configure compatible network restrictions (IP Allow or Private Networking, where Managed Auth is not used) before attaching the compute if isolation matters.
-- **Managed Auth (`neon_auth`):** Verify sessions through the Auth API/SDK. Lock application rows instead of using `SELECT ... FOR SHARE` on `neon_auth`.
+For an app role without `neon_superuser`, run `neon roles create --name app_user --access read_write` (or `--access read_only`). `--access` requires CLI 8.18+; older versions ignore it and create a `neon_superuser` role, as do the Console and API. Before writing custom grants, revoking privileges, deleting another role's Large Objects, managing roles on a branch without a compute, or touching `neon_auth`, read [Roles and privileges](references/roles.md).
 
 See https://neon.com/docs/manage/roles.md and https://neon.com/docs/manage/database-access.md.
