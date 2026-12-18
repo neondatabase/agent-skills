@@ -11,10 +11,10 @@ description: >-
   "@neondatabase/serverless", "@neon/neon-js", "neon inspect db", "neon
   postgres computes", "Neon branch", "schema-only branch", "reset branch",
   "branch per PR", "least-privilege role", "CREATE ROLE", high database bills,
-  network transfer or egress, Free plan limits or compute suspended over quota
-  (SQLSTATE 53000, HTTP 402), SELECT * optimization, query overfetching,
-  "semantic search", "vector search", "full-text search", "BM25", or "hybrid
-  search".
+  slow queries, performance audit, QA on a branch, network transfer or egress,
+  Free plan limits or compute suspended over quota (SQLSTATE 53000, HTTP 402),
+  SELECT * optimization, query overfetching, "semantic search", "vector
+  search", "full-text search", "BM25", or "hybrid search".
 metadata:
   parent: neon
   source: https://github.com/neondatabase/agent-skills/tree/main/skills/neon-postgres
@@ -97,7 +97,7 @@ For detailed branch creation workflows (normal vs schema-only branches, reset-fr
 
 ## Migrations
 
-Test a migration on a branch of production, against production-like data, before applying it to production.
+Test a migration on a branch of production, against production-like data, before applying it to production. To QA a change end to end (migration, schema diff, tests, and query plans), read [QA a change on a branch](references/branch-qa.md).
 
 Use a **direct (non-pooled)** connection string when you run the migration, not a pooled one. `neon connection-string` returns the direct string by default; make sure the hostname does not include the `-pooler` suffix.
 
@@ -202,6 +202,8 @@ Because `ANALYZE` executes the statement, use it only when execution is safe; do
 3. Identify a specific query before changing schema or compute. Use MCP `explain_sql_statement` for a standard plan, or the Neon-specific `EXPLAIN` above when LFC or prefetch behavior matters.
 4. If the bottleneck is query shape, indexing, schema, locking, or vacuum behavior, load `postgres-best-practices` and carry forward the inspection results and query plan. Keep Neon compute, cache, connection, and platform decisions in this skill.
 5. Re-run the same check and workload to verify the change.
+
+For a full review of why the database is slow or expensive, or what to optimize, read [Performance and cost audit](references/performance-audit.md) before reading application code. To find what Postgres logged during an incident or time window, read [Postgres log triage](references/log-triage.md).
 
 Use MCP `list_slow_queries` instead of `inspect_database` when the user specifically needs queries ranked by average execution time with a custom threshold and limit. Outside the explicit `EXPLAIN` case above, use `run_sql` only for read-only diagnostic SQL when the predefined checks do not answer the question.
 
