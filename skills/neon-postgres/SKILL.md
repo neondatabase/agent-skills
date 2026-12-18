@@ -72,8 +72,8 @@ Driver notes:
 
 - On Vercel, use `node-postgres` (`npm install pg`) with Vercel Fluid compute and `import { attachDatabasePool } from "@vercel/functions";`
 - On Cloudflare, use `node-postgres` with Cloudflare Hyperdrive
-- On Neon Functions, use `node-postgres`, as the functions are long-running and reuse the pool across requests.
-- Use the `@neondatabase/serverless` driver for serverless and edge environments (for example, when using Netlify) — HTTP transport for one-shot queries, WebSocket for transaction support. Link: https://neon.com/docs/serverless/serverless-driver.md
+- On Neon Functions, create a small `node-postgres` (`pg`) pool at module scope to reuse it across requests. Immediately call `attachDatabasePool(pool)` from `@neon/functions` (0.8.0+) to handle idle disconnects.
+- For other serverless and edge environments (such as Netlify), use the [`@neondatabase/serverless` driver](https://neon.com/docs/serverless/serverless-driver.md) with HTTP for one-shot queries or WebSocket for transactions.
 
 ### 4. Set up the schema
 
@@ -250,7 +250,7 @@ Link: https://neon.com/docs/introduction/scale-to-zero.md
 
 ### Keep hot reads off Postgres
 
-Scale to zero only suspends an idle compute. When the same rarely changing rows (config, categories, feature flags) are read on every request, cache them outside Postgres, for example in [Upstash Redis](https://upstash.com/docs/redis) with a TTL. Cached reads cut egress and cold-start latency, and let an otherwise idle compute stay suspended.
+When every request reads the same rarely changing rows (config, categories, feature flags), cache them with a short TTL. In a Neon Function, use a module-level in-memory cache for reads within one isolate. An isolate serves many users, so cache only results every caller may read. For a shared cache, reuse the app's store or use a service such as [Upstash Redis](https://upstash.com/docs/redis). Cache hits cut egress and cold-start latency and let an otherwise idle compute stay suspended.
 
 ## Instant Restore
 
