@@ -38,7 +38,7 @@ Inspect existing identity and the required login features before provisioning. A
 | Situation | What to do |
 | --- | --- |
 | No existing auth | Default to Managed Better Auth. [Managed setup](#managed-setup), then [references/managed-auth.md](references/managed-auth.md). |
-| Needs a feature Managed does not offer | Self-managed Better Auth on the existing app host (Vercel or similar) or a Neon Function. Keep Lakebase Postgres. Confirm the **installed** Better Auth version documents that exact flow before recommending the move. If support stays unresolved, keep the current identity. [references/self-managed.md](references/self-managed.md). |
+| Needs a feature Managed does not offer | Confirm the **installed** Better Auth version documents that exact flow. If support stays unresolved, keep the current identity. Run a new self-managed Better Auth server on a Neon Function, or reuse the app's existing `/api/auth` routes. Keep Lakebase Postgres. [references/self-managed.md](references/self-managed.md). |
 | Already has Better Auth | Keep it. It works with the other Neon primitives. Migrate to Managed only if the user asks. |
 | User asked to migrate from Supabase Auth | Managed Better Auth. [Supabase Auth](#supabase-auth). Moving only Postgres or adding a Function keeps Supabase Auth. |
 | Clerk, Auth.js, Supabase Auth, or another working IdP | Keep it unless the user asks to migrate. |
