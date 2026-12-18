@@ -123,10 +123,10 @@ Dependencies come from `uv.lock`, installed for Linux arm64 and Python 3.14. Add
 - **Lifespan runs** when the framework supports it (Django's ASGI handler serves HTTP only: no lifespan, and no WebSockets without Channels). Startup runs when the function loads, before its first request, and shutdown runs when the function is evicted, followed by `atexit` handlers. Open pools and clients in lifespan startup and close them in shutdown. Don't rely on signal handlers.
 - **Requests run concurrently in one process,** each in its own asyncio task, and the process is reused across requests. Module and lifespan state is per-instance and lost on eviction, as in Node: persist what matters in Postgres. Prefer `async def` endpoints. A blocking call in an `async def` endpoint stalls every request on the instance.
 - **Logs.** `print()` and `logging` output become the function's log records, with `logging` levels, a traceback as one record. Read them with `neon logs query --source function`.
-- **Work after the response.** The VM can be reclaimed once the response is sent, unless the app's ASGI call is still running: work the framework runs inside the call after sending the response keeps the VM alive until it finishes, up to 15 minutes. That covers FastAPI and Starlette `BackgroundTasks` and Litestar's `background` tasks. A detached task, such as one you start with `asyncio.create_task` and don't await, or Quart's `add_background_task`, isn't tracked and can be cut short, so await it before responding or use one of those. Commit required writes before responding.
+- **Work after the response.** The VM can be reclaimed once the response is sent, unless the app's ASGI call is still running: work the framework runs inside the call after sending the response keeps the VM alive until it finishes, up to 15 minutes. That covers FastAPI and Starlette `BackgroundTasks` and Litestar's `background` tasks. A detached task, such as one you start with `asyncio.create_task` and don't await, or Quart's `add_background_task`, isn't tracked and can be cut short. Register it with `wait_until(coroutine)` from Neon's [`neon-functions`](https://pypi.org/project/neon-functions/) package (`uv add neon-functions`), called from an `async def` endpoint while it handles the request, or await it before responding. Commit required writes before responding.
 - **WebSockets** work through the framework's ASGI WebSocket support, with the same limits and rules as Node: heartbeat, [fan-out across isolates](websockets.md#fan-out-across-isolates-do-not-skip-this), and client reconnect. SSE is a streaming response (`StreamingResponse` with `text/event-stream`). Read [websockets.md](websockets.md) and [sse.md](sse.md) for the patterns. Their code is TypeScript, but the rules are the same.
 - **Errors.** An unhandled exception before the response starts returns 502, with the traceback in the logs. Frameworks that catch exceptions and answer first return their own status instead: FastAPI and Starlette send 500. After the response starts, the connection is cut.
-- **Environment variables** are in `os.environ`: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, the other injected variables, and the `env` you declare in `neon.ts` (see [environment-variables.md](environment-variables.md)). `@neon/env` and `@neon/functions` are Node packages, so read the variables directly.
+- **Environment variables** are in `os.environ`: `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, the other injected variables, and the `env` you declare in `neon.ts` (see [environment-variables.md](environment-variables.md)). `@neon/env` is a Node package, so read the variables directly. The Python counterpart of `@neon/functions` is the `neon-functions` package, with `wait_until` and `parse_trigger_delivery`.
 
 ### WSGI apps (Flask)
 
@@ -232,4 +232,24 @@ Authenticate callers and authorize access to rows before querying, as for any Fu
 
 ## Function Triggers
 
-A [Function Trigger](function-triggers.md) POSTs JSON to a Python function the same way. The delivery carries an `x-neon-trigger-invocation-id` header equal to the body's `invocation_id`. Neon removes `x-neon-*` headers that clients send, also when they spell `-` as `_`, so on Neon a request whose header matches its body's `invocation_id` came from a trigger. Answer 401 when the header is missing or doesn't match, and 400 when the body isn't a delivery. The same delivery can arrive more than once with the same `invocation_id`, so use it to drop duplicates.
+A [Function Trigger](function-triggers.md) POSTs JSON to a Python function the same way. Check each delivery with `parse_trigger_delivery` from the `neon-functions` package (`uv add neon-functions`), the Python counterpart of `parseTriggerDelivery`. It checks that the `x-neon-trigger-invocation-id` header matches the body's `invocation_id` and that the body is a delivery, and otherwise raises `TriggerDeliveryError`, whose `status_code` is 401 or 400:
+
+```python
+from fastapi import FastAPI, HTTPException, Request
+from neon_functions import ScheduleTriggerInvocation, TriggerDeliveryError, parse_trigger_delivery
+
+app = FastAPI()
+
+
+@app.post("/on-trigger")
+async def on_trigger(request: Request):
+    try:
+        delivery = parse_trigger_delivery(request.headers, await request.body())
+    except TriggerDeliveryError as error:
+        raise HTTPException(error.status_code, str(error)) from None
+    if isinstance(delivery, ScheduleTriggerInvocation):
+        return {"scheduled_at": delivery.data.scheduled_at}
+    return {"bucket": delivery.data.bucket_name, "key": delivery.data.object_key}
+```
+
+It takes `request.headers` from FastAPI, Starlette, Django or Flask, or the ASGI scope's `headers`. Neon removes `x-neon-*` headers that clients send, also when they spell `-` as `_`, so on Neon a valid delivery came from a trigger. Off Neon anyone can send the header, so there the check proves nothing. The same delivery can arrive more than once with the same `invocation_id`, so use it to drop duplicates.
