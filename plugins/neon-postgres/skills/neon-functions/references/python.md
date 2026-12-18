@@ -120,7 +120,7 @@ Dependencies come from `uv.lock`, installed for Linux arm64 and Python 3.14. Add
 
 ## The app at runtime
 
-- **Lifespan runs.** Startup runs when the function loads, before its first request, and shutdown runs when the function is evicted, followed by `atexit` handlers. Open pools and clients in lifespan startup and close them in shutdown. Don't rely on signal handlers.
+- **Lifespan runs** when the framework supports it (Django's ASGI handler serves HTTP only: no lifespan, and no WebSockets without Channels). Startup runs when the function loads, before its first request, and shutdown runs when the function is evicted, followed by `atexit` handlers. Open pools and clients in lifespan startup and close them in shutdown. Don't rely on signal handlers.
 - **Requests run concurrently in one process,** each in its own asyncio task, and the process is reused across requests. Module and lifespan state is per-instance and lost on eviction, as in Node: persist what matters in Postgres. Prefer `async def` endpoints. A blocking call in an `async def` endpoint stalls every request on the instance.
 - **Logs.** `print()` and `logging` output become the function's log records, with `logging` levels, a traceback as one record. Read them with `neon logs query --source function`.
 - **Work after the response.** The VM can be reclaimed once the response is sent, unless the app's ASGI call is still running: work the framework runs inside the call after sending the response keeps the VM alive until it finishes, up to 15 minutes. That covers FastAPI and Starlette `BackgroundTasks` and Litestar's `background` tasks. A detached task, such as one you start with `asyncio.create_task` and don't await, or Quart's `add_background_task`, isn't tracked and can be cut short, so await it before responding or use one of those. Commit required writes before responding.
@@ -188,7 +188,7 @@ async def list_todos(request: Request):
 
 Keep `max_size` small: each instance keeps its own pool, so connections scale with the number of live instances.
 
-With SQLAlchemy, use the `psycopg` dialect. A plain `postgresql://` URL selects `psycopg2`, and SQLAlchemy's `asyncpg` dialect rejects the URL's `sslmode` and `channel_binding` parameters, so rewrite the scheme:
+With SQLAlchemy, use the `psycopg` dialect (`uv add "sqlalchemy[asyncio]" psycopg`; the `asyncio` extra installs the `greenlet` the async engine needs). A plain `postgresql://` URL selects `psycopg2`, and SQLAlchemy's `asyncpg` dialect rejects the URL's `sslmode` and `channel_binding` parameters, so rewrite the scheme:
 
 ```python
 import os
@@ -198,25 +198,27 @@ from sqlalchemy.ext.asyncio import create_async_engine
 engine = create_async_engine(
     os.environ["DATABASE_URL"].replace("postgresql://", "postgresql+psycopg://", 1),
     pool_size=5,
+    max_overflow=0,  # without it, SQLAlchemy opens up to 10 more
     pool_pre_ping=True,
     connect_args={"prepare_threshold": None},
 )
 ```
 
-Django doesn't read `DATABASE_URL`. Set `DATABASES` from it in the settings, for example with `dj-database-url` (`uv add dj-database-url psycopg`), and turn off server-side cursors, which the pooled URL's transaction mode breaks. Django's ASGI handler has no lifespan, so it opens its own connections rather than a pool you open at startup:
+Django doesn't read `DATABASE_URL`. Set `DATABASES` from it in the settings, for example with `dj-database-url` (`uv add dj-database-url psycopg`), and turn off server-side cursors, which the pooled URL's transaction mode breaks. Django's ASGI handler has no lifespan, so it opens its own connections rather than a pool you open at startup. `dj_database_url.config()` returns no database when `DATABASE_URL` isn't set, so a `build` such as `collectstatic` still runs without it:
 
 ```python
-import os
-
 import dj_database_url
 
 DATABASES = {
     "default": {
-        **dj_database_url.parse(os.environ["DATABASE_URL"]),
+        **dj_database_url.config(),
         "DISABLE_SERVER_SIDE_CURSORS": True,
     }
 }
+ALLOWED_HOSTS = [".aws.neon.tech"]  # the invocation URL's host; add your custom domains
 ```
+
+Django doesn't serve the collected static files itself when `DEBUG` is off. Serve them from the function with [WhiteNoise](https://whitenoise.readthedocs.io/) (`uv add whitenoise`, then `"whitenoise.middleware.WhiteNoiseMiddleware"` right after `SecurityMiddleware` in `MIDDLEWARE`).
 
 Authenticate callers and authorize access to rows before querying, as for any Function ([Production hardening](production-hardening.md)).
 

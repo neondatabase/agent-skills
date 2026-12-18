@@ -140,7 +140,7 @@ functions: {
 
 `entrypoint` is the app as `module:attr` (default `main:app`), and an optional `build` command runs before each deploy. Deploy with `neon deploy --env <file>`, or one function with `neon functions deploy <slug> --runtime python314 --src <dir> --entrypoint <module:attr>`. Dependencies are installed from `uv.lock` for Linux arm64, so each needs a manylinux `aarch64` wheel or must be pure Python. `neon dev` doesn't run Python functions yet: run the app with uvicorn locally. A function's runtime can't change after its first deploy.
 
-**Before you write a Python function, read [references/python.md](references/python.md)** for the project layout, dependencies and native libraries, bundle limits, lifespan and background work, and Postgres from Python.
+**Before you write a Python function, read [references/python.md](references/python.md)** for the project layout, dependencies and native libraries, bundle limits, lifespan and background work, WebSockets and SSE, Postgres from Python, and authenticating Function Trigger deliveries.
 
 ## Neon Infrastructure as Code (`neon.ts`)
 
@@ -191,7 +191,7 @@ For **server → client** streaming only, SSE is simpler than a WebSocket: retur
 
 ## Function Triggers
 
-A Function Trigger POSTs JSON to your function on a cron (`schedule`) or when an object is created in Object Storage (`storage_object_created`). Declare it in `neon.ts`, apply with `neon deploy`, and authenticate the delivery with `parseTriggerDelivery` (`@neon/functions/triggers`). `parseTrigger` (Hono) and `parseTriggerInvocation` stay schedule-only. Prefer `neon.ts`; CLI and the Neon MCP trigger tools (`list_triggers`, `create_trigger`, …) are the backup.
+A Function Trigger POSTs JSON to your function on a cron (`schedule`) or when an object is created in Object Storage (`storage_object_created`). Declare it in `neon.ts`, apply with `neon deploy`, and authenticate the delivery with `parseTriggerDelivery` (`@neon/functions/triggers`). A Python function checks the delivery itself: read [Function Triggers](references/python.md#function-triggers) in python.md, which covers the header check and the Django and WSGI header spoofing to guard against. `parseTrigger` (Hono) and `parseTriggerInvocation` stay schedule-only. Prefer `neon.ts`; CLI and the Neon MCP trigger tools (`list_triggers`, `create_trigger`, …) are the backup.
 
 Trigger routes must not require a user JWT or `X-Secret`; Neon POSTs to the native URL without those. Production caller shapes: [references/production-hardening.md](references/production-hardening.md). Full field list, CLI, MCP, payload, inheritance, and both handler shapes: [references/function-triggers.md](references/function-triggers.md).
 
