@@ -286,7 +286,7 @@ PG18 introduces a native async I/O subsystem that improves sequential scan, bitm
 
 | Parameter | Default (PG18) | Purpose |
 |-----------|----------------|---------|
-| `io_method` | platform-dependent | I/O method: `sync`, `io_uring` (Linux), `posix_aio` |
+| `io_method` | `worker` | I/O method: `worker`, `io_uring` (Linux, needs a build with liburing), `sync` |
 | `io_combine_limit` | 128kB | Max size of combined I/O operations |
 | `effective_io_concurrency` | 16 (was 1) | Default raised significantly in PG18 |
 | `maintenance_io_concurrency` | 16 (was 10) | Default raised for maintenance operations |
