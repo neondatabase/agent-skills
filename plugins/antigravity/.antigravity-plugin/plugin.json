@@ -1,9 +1,9 @@
 {
   "name": "neon",
   "displayName": "Neon",
-  "version": "3.1.1",
+  "version": "3.1.5",
   "description": "Manage your Neon backend with agent skills and MCP tools for Lakebase Postgres, Auth, Realtime, Object Storage, Functions, the Data API, and AI Gateway.",
-  "logo": "assets/neon-logomark-light.svg",
+  "logo": "assets/neon-logomark-dark.svg",
   "suggestedPrompts": [
     "Create a Neon database and add Neon Auth to my application.",
     "Deploy a Neon Function that uses Neon Object Storage.",
