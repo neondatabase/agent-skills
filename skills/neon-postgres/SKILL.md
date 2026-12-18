@@ -106,7 +106,7 @@ Use a **direct (non-pooled)** connection string when you run the migration, not 
 Use this when the user picks a Postgres version for a new project, asks which versions Neon runs, or wants a major version upgrade.
 
 - Neon runs Postgres 14 through 19, and 18 is the default. Pick the version when creating the project with `neon projects create --pg-version <version>`.
-- Postgres 19 doesn't support the Data API, Realtime, or data anonymization yet, and some extensions aren't available on it. Create projects that need them on Postgres 18.
+- Postgres 19 doesn't support the Data API or data anonymization yet, and some extensions aren't available on it. Create projects that need them on Postgres 18.
 - A project's major version can't change, and Neon doesn't support `pg_upgrade`. Upgrading means a new project on the target version and a data migration.
 
 Read [Postgres versions and upgrades](references/postgres-versions.md) before creating a Postgres 19 project or planning an upgrade.

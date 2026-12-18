@@ -27,7 +27,6 @@ Postgres 14 reached community end of life on November 12, 2026 and gets no more 
 Postgres 19 projects don't support these yet:
 
 - The Data API
-- Neon Realtime
 - Data anonymization (the `anon` extension isn't available)
 
 Other extensions may not be available on 19 yet either, so check the extension table for every extension the app uses. If the app needs any of these, create the project on Postgres 18.
