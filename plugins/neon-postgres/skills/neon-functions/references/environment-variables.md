@@ -45,7 +45,7 @@ An undefined or empty value counts as unset; put a fallback in `value` (`process
 
 Prefer a declaration over a string such as `process.env.X!`. A string is validated wherever `neon.ts` is imported, so a function that calls `parseEnv(config, "<slug>")` fails to load when another function's secret is missing from its runtime. A declaration is checked only when a command needs its value.
 
-`neon functions deploy --env KEY=VALUE` is the manual path (repeatable; `--env KEY=` deletes a key; unmentioned keys carry over). Use it for a targeted env update, not a full `neon.ts` apply. It redeploys the function's code too, so for a Python function pass its `--runtime`, `--src`, `--entrypoint`, and `--build` with it, or use `neon deploy --env <file>` (see [python.md](python.md#deploy)).
+`neon functions deploy --env KEY=VALUE` is the manual path (repeatable; `--env KEY=` deletes a key; unmentioned keys carry over). Use it for a targeted env update, not a full `neon.ts` apply. It redeploys the function's code too, so for a Python function pass its `--runtime`, `--src`, and `--entrypoint` (and `--build` if it has one) with it, or use `neon deploy --env <file>` (see [python.md](python.md#deploy)).
 
 Explicit values override injected defaults. Check the [deployment limits](https://neon.com/docs/compute/functions/environment-variables.md#constraints) for variable count and total size.
 
