@@ -30,9 +30,7 @@ neon skills -s neon -y
 
 # Neon AI Gateway
 
-Currently available in `aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, and `aws-ap-southeast-1`.
-
-The Neon AI Gateway brings LLM and embedding inference to your Neon branch. One API and one Neon credential give you access to frontier and open-source models from many providers (Anthropic, OpenAI, Google, Meta, and more), plus embedding models, all hosted and powered by Databricks. The catalog shifts over time, so treat `/v1/models` and the [models.dev Neon page](https://models.dev/providers/neon) as the source of truth rather than a fixed provider list. For embedding model IDs and dimensions, see the [embeddings guide](https://neon.com/docs/ai-gateway/embeddings). Your existing OpenAI/Anthropic/Gemini SDK works by changing only the base URL.
+The Neon AI Gateway brings LLM and embedding inference to your Neon branch. One API and one Neon credential give you access to frontier and open-source models from many providers (Anthropic, OpenAI, Google, Meta, and more), plus embedding models, all hosted and powered by Databricks. For embedding model IDs and dimensions, see the [embeddings guide](https://neon.com/docs/ai-gateway/embeddings). Your existing OpenAI/Anthropic/Gemini SDK works by changing only the base URL.
 
 Use this skill to help the user send model calls through the gateway, wire it into the AI SDK or Mastra, and switch providers without rewiring code. Deliver a working inference request, a configured agent, or a precise answer from the official Neon docs.
 
@@ -40,7 +38,7 @@ Use this skill to help the user send model calls through the gateway, wire it in
 
 Reach for the AI Gateway whenever an app or agent needs to call an LLM or generate text embeddings and the user would rather not manage model providers themselves:
 
-- **One credential instead of many provider accounts.** A single Neon credential reaches the entire model catalog across every provider Databricks hosts. No separate OpenAI / Anthropic / Google billing, keys, or signups to provision and rotate.
+- **One credential instead of many provider accounts.** A single Neon credential reaches all models enabled for the branch.
 - **Switch models without rewiring.** The unified endpoint is OpenAI-compatible and works with every model in the catalog — change one `model` field to move between Claude, GPT, and Gemini. Standard SDKs (OpenAI, Anthropic, google-genai) work with just a base-URL change.
 - **AI follows your branches.** Each branch has its own gateway endpoint, scoped with the same lineage as your database. AI requests from a preview/feature branch are isolated to that branch — the same isolation your data already gets — which makes preview, CI, and agent environments self-contained.
 - **No extra infrastructure, and it's already next to your data.** The gateway lives inside your Neon project (and is injected into Neon Functions automatically), runs on the same Databricks infrastructure that serves trillions of tokens a month, and supports streaming (SSE) out of the box.
@@ -57,19 +55,19 @@ If the user already has a deep, single-provider integration and no interest in N
 
 ## Availability
 
-Check these preconditions before setting anything up:
-
-The AI Gateway is currently available in `aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, and `aws-ap-southeast-1`. Confirm the user's project is in one of these regions.
-
-The AI Gateway is available on every Neon plan, including Free, and draws down prepaid AI Gateway credits. On the Free plan, the user adds a payment card and buys credits on the **Billing** page; the organization stays on Free. Any account with prepaid credits can call every model in the catalog, with no difference in pricing or model access between plans. See https://neon.com/docs/ai-gateway/prepaid-credits.md.
+AI Gateway is available on every plan, including Free, in `aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, and `aws-ap-southeast-1`. Inference uses [prepaid credits](https://neon.com/docs/ai-gateway/prepaid-credits.md). Free organizations can buy credits without upgrading.
 
 ### Enabling the gateway: credits and model access
 
 The AI Gateway is credential-gated rather than a provisioning step. On every plan, `neon env pull` resolves the branch credential and writes `NEON_AI_GATEWAY_BASE_URL` and `NEON_AI_GATEWAY_TOKEN` when `neon.ts` declares `aiGateway` or there is no `neon.ts`. With `aiGateway` declared, `neon config apply` / `deploy`, `neon link`, and `neon checkout` write them too. Whether the account can serve a model is decided per request:
 
-- **No card and credits yet → no model is enabled.** An account that hasn't added a card and bought AI Gateway credits, which includes every new Free account, gets every catalog model from `GET /v1/models` with `enabled: false`, `unavailable_reason: "paid_plan_required"`, and a `recovery_url` pointing at the organization's Billing page, and a request returns `403` with the same `unavailable_reason`. Despite the name, the fix is adding a card and buying credits, not upgrading the plan. `neon env pull` (and the env pull bundled into `apply` / `deploy` / `checkout`) warns when no model is enabled, names the reason, and links the `recovery_url`.
-- **Locked models.** `neon env pull` also warns when some models are enabled but no flagship model (e.g. Anthropic Opus, OpenAI Codex / `*-pro`) is among them, and links to the branch's AI Gateway page in the Neon Console (`https://console.neon.tech/app/projects/<project-id>/branches/<branch-id>/ai-gateway`). That page lists locked models under **Some models are restricted**, grouped by reason, each with its fix: **Add a card** and buy credits, **Add credits** for prepaid credits, or Support for an account restriction or a model not available to the account. After the user buys credits, models unlock once Neon confirms access. No CLI warning does not mean every model is enabled; check the model's `enabled` value. See https://neon.com/docs/ai-gateway/troubleshooting.md.
-- **Older CLI.** `neon` 8.23.3 and earlier refuse `aiGateway` on a Free plan with "isn't available on the Free plan". Update with `npm i -g neon@latest` (8.23.4 or later) and re-run.
+- Check the branch's `GET /v1/models` for `enabled: true`. The gateway omits Claude, GPT and Gemini models blocked by the organization's billing country. An absent ID alone doesn't tell you why.
+- On HTTP 403, parse the JSON response body and check `body.error?.unavailable_reason ?? body.unavailable_reason`. With `@neon/ai-sdk-provider`, parse `APICallError.responseBody` when present. The SDK's parsed chat error data drops the reason.
+  - `billing_country_required` (missing billing country) or `region_restricted` (model unavailable in that country): For chat, use an enabled open-weight model such as Gemma or Qwen on `/v1/chat/completions`. Use its ID in the [plain SDK Chat Completions example](#use-with-plain-sdks-lower-level). Free organizations with credits can do this immediately, even without a billing address.
+    - On Free without a card, an admin can enter the billing address at checkout under **Billing** > **AI gateway credits** > **Add a card**.
+    - To correct an existing address, use **Billing** > **Payment info** > **Billing Info** > **Edit** where available.
+    - Trial, sponsored and Vercel, AWS or Azure Marketplace organizations should contact Neon support with their organization ID.
+  - `paid_plan_required`: Check [who can buy credits](https://neon.com/docs/ai-gateway/prepaid-credits#who-can-buy-credits). Only admins of organizations billed directly by card can buy credits through `recovery_url`.
 
 ## Setup
 
@@ -85,7 +83,7 @@ export default defineConfig({
 ```
 
 ```bash
-neon deploy   # provisions the gateway on the linked branch
+neon deploy   # pulls gateway credentials for the linked branch
 ```
 
 ## Neon Infrastructure as Code (`neon.ts`)
@@ -93,12 +91,12 @@ neon deploy   # provisions the gateway on the linked branch
 The `aiGateway` toggle above is part of `neon.ts`, Neon's infrastructure-as-code file — one TypeScript file declares the gateway alongside every other branch service, in version control (see the `neon` skill for the full reference). Reconcile it against a branch the Terraform way:
 
 ```bash
-neon config status   # print the branch's live config (is the gateway on?)
+neon config status   # print the branch's live config
 neon config plan     # dry-run diff of what apply would change
-neon config apply    # enable the gateway on the branch  (neon deploy is an alias)
+neon config apply    # apply the policy and pull credentials (alias: neon deploy)
 ```
 
-The gateway is **branch-scoped**: each branch gets its own gateway host. When a `neon.ts` is present, `neon checkout` applies the policy as it _creates_ a branch, so a fresh preview/CI branch comes up with the gateway already enabled. Checking out an _existing_ branch doesn't reconcile it — run `neon deploy` to apply changes. When `neon.ts` declares `aiGateway`, provisioning (`config apply` / `deploy`), `link`, and `checkout` also pull the branch's gateway credentials into your local env file (`.env` if it exists, otherwise `.env.local`), so local runs hit the same branch gateway as the deployed function (no manual `env pull` needed).
+Each branch has its own gateway host. Setting `aiGateway: true` in `neon.ts` requests credentials for that host.
 
 ## Environment Variables
 
@@ -298,7 +296,7 @@ The Anthropic SDK and google-genai work the same way for native provider feature
 
 Use a model's catalog ID directly in the `model` field — e.g. `claude-sonnet-4-6`, `gpt-5-mini`, `gemini-3-flash`. No provider prefix is needed. To look up the exact identifiers the gateway serves, which underlying model each maps to, and their context windows, pricing, and capabilities, use any of:
 
-- **models.dev Neon provider page: https://models.dev/providers/neon** — the canonical, always-current list of the Neon provider's model IDs and their underlying models. The machine-readable catalog is at https://models.dev/api.json (the `neon` key).
+- **[models.dev](https://models.dev/providers/neon)** lists model IDs and capabilities across Neon.
 - **Models doc:** see Further Reading.
 
 ## List Available Models at Runtime (`/v1/models`)
@@ -313,13 +311,7 @@ curl "$NEON_AI_GATEWAY_BASE_URL/v1/models" \
 - `GET ${NEON_AI_GATEWAY_BASE_URL}/v1/models` → **200**
 - `GET ${NEON_AI_GATEWAY_BASE_URL}/openai/v1/models` → **404** (not served on the Responses dialect — use `/v1`)
 
-**Getting the credentials for the request.** Both values come from the same branch-scoped Neon credential the gateway uses everywhere else — you never manage a provider key:
-
-- **Provision via `neon.ts` (recommended).** Enable `aiGateway` in `neon.ts` and run `neon deploy` (or `neon config apply`). Provisioning, `neon link`, and `neon checkout` pull `NEON_AI_GATEWAY_TOKEN` + `NEON_AI_GATEWAY_BASE_URL` into your local env file (`.env` if it exists, otherwise `.env.local`); inside a deployed Neon Function they're injected automatically. See **Setup** and **Environment Variables** above.
-- **Pull into the environment via CLI.** `neon env pull` writes the two vars to `.env`/`.env.local`. With a `neon.ts`, a bare `neon env pull` includes them only when `aiGateway` is declared. Without a `neon.ts`, a bare `neon env pull` includes them, but the pulls bundled into `init`, `link`, and `checkout` leave them out and remove ones an earlier pull wrote, so run `neon env pull` again after those commands, or declare `aiGateway` in `neon.ts` so every pull keeps them. `neon-env run -- <cmd>` injects the vars at runtime without a file and needs a `neon.ts` that declares `aiGateway`.
-- **Provision via the Console UI.** Enable the AI Gateway on the branch in the Neon Console and copy the branch's gateway base URL and a Neon credential (token) from the project's connection/credentials view.
-
-Any Neon credential (`nt_live_...`) valid for the branch works as the bearer token; `NEON_AI_GATEWAY_BASE_URL` is the bare branch host (no path).
+Use the [branch credentials](#environment-variables) with the `ai_gateway:invoke` scope.
 
 **Response shape** — OpenAI/OpenRouter-compatible list:
 
