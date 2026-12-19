@@ -124,9 +124,11 @@ neon link --org-id <org-id> --project-name my-app --region-id aws-us-east-2
 1. `neon link` — Writes org, project, and branch IDs to a git-ignored `.neon` file. Run once per project. Once linked, project- and branch-scoped commands no longer need `--project-id` or `--branch` (for example, `neon branch list`). Non-interactive: `--org-id` / `--project-id` / `--project-name` plus `--region-id`, and `-y` when appropriate. There is no `neon link --agent`.
 2. `neon checkout <branch-name>` — Pins a branch in `.neon` and pulls that branch's env. An existing branch is enough. A missing **name** needs `--create` for unattended use (`neon checkout dev --create`). A missing branch **id** cannot be created. Interactive checkout with no name may offer to create; do not rely on that unattended. Drives the [Branch-First Dev Flow](../SKILL.md#branch-first-dev-flow) below.
 3. `neon config init` — Initializes a `neon.ts` file, which declares how you provision and manage Neon services, in the root of the project.
-4. `neon env pull` — Fetches the current branch's Neon environment variables (`DATABASE_URL`, …) into your existing `.env`, or `.env.local` if you don't have one (override the target with `--file`). No branch ID needed; it reads `.neon`. **`link` and `checkout` run this for you by default**, so you rarely call it directly.
+4. `neon env pull` writes the linked branch's Neon variables to the `envFiles` listed in `neon.ts`, or to `.env` or `.env.local` by default. On claimed projects, it can include enabled services omitted from `neon.ts`.
 
-   Without `neon.ts`, a **bare** `neon env pull` includes the default Gateway credential on claimed projects. Implicit pulls bundled into `link` / `checkout` / `apply` do **not** pull an undeclared Gateway token. Declaring `aiGateway` in `neon.ts` requests those variables. With `neon.ts`, pull includes only the services declared there and errors if the branch is missing one.
+   A plain pull includes the AI Gateway if there's no `neon.ts` or it sets `aiGateway: true`. If `neon.ts` omits `aiGateway`, the pull only refreshes existing Gateway values. Setting `aiGateway: false` disables the refresh.
+
+   To add missing Gateway values to one file, run `neon env pull --service ai-gateway --file <app-env-file>` with the path your app loads, relative to the current directory. `--service` ignores `neon.ts`, including `envFiles`.
 
 ### Bootstrap a New Project
 
