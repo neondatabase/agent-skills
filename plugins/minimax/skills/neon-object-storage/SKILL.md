@@ -3,17 +3,19 @@ name: neon-object-storage
 description: >-
   S3-compatible object storage that branches with your database, so each
   branch gets its own copy of the files and the rows that point at them.
-  Use when a user wants
-  object storage, a bucket, blob/file storage, or somewhere to put uploads,
-  images, documents, avatars, or user-generated files for their app or agent —
+  Use when a user wants object storage, a bucket, blob/file storage,
+  or somewhere to put uploads, images, documents, avatars, or user-generated
+  files for their app or agent —
   especially when they already use (or are setting up) Lakebase Postgres and don't
   want to add a separate storage provider like AWS S3, Cloudflare R2, or
   Supabase Storage. Triggers include "object storage", "bucket", "blob
   storage", "file storage", "store uploads/images/files", "S3-compatible
   storage", "presigned URL", "where do I put files", "storage logs",
   "bucket logs", "CDN in front of object storage", "Neon Object Storage",
-  "Neon Storage", and "storage that branches with my database". Don't use
-  for storage providers outside Neon.
+  "Neon Storage", "storage that branches with my database", "serve files",
+  "static assets", and "private downloads". For "process uploaded files" or
+  "object storage trigger", also use neon-functions. Don't use for storage
+  providers outside Neon.
 metadata:
   parent: neon
   source: https://github.com/neondatabase/agent-skills/tree/main/skills/neon-object-storage
@@ -29,8 +31,6 @@ neon skills -s neon -y
 
 # Neon Object Storage
 
-Currently available in `aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, and `aws-ap-southeast-1`.
-
 Neon Object Storage is S3-compatible file storage built into your Neon project. It branches with your database, so a preview branch gets its own copy of the files and the rows that point at them.
 
 Use this skill to help the user store and serve files that branch alongside their database. Deliver a working bucket and upload/download flow, a branch-aware S3 client wired to the injected env vars, or a precise answer from the official Neon docs.
@@ -44,7 +44,7 @@ Reach for Neon Object Storage for the files an app and its users produce — upl
 - **They want safe, throwaway environments.** Upload, overwrite, and delete files in a preview/CI branch without any risk to production data, then drop the branch.
 - **They want standard S3 tooling.** It's built on S3 semantics and speaks the S3 API, so the AWS SDKs, `boto3`, the AWS CLI, and presigned URLs all work — reliable and familiar, with no proprietary client.
 
-If the files in question ship with the app itself — HTML, JS bundles, CSS, the images in `public/` — that's static web hosting. It belongs on a frontend hosting provider like Vercel (or Netlify, Cloudflare, etc.), except for small pages a `public_read` bucket can serve (see [Architecture: Where Object Storage Fits](#architecture-where-object-storage-fits)). Public assets that are served from a bucket want a CDN in front of them (see [Architecture: Where Object Storage Fits](#architecture-where-object-storage-fits)).
+**Application assets.** For HTML, JavaScript, CSS, and images that ship with the app, bundle them with a Neon Function or serve them from the app's hosting platform. Use Object Storage for larger assets, files updated independently of the app, and content generated at runtime. See [Where Object Storage Fits](#architecture-where-object-storage-fits).
 
 ## What It Does
 
@@ -55,14 +55,26 @@ If the files in question ship with the app itself — HTML, JS bundles, CSS, the
 
 ## Availability
 
-Check this precondition before setting anything up: Neon Object Storage is currently available in `aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, and `aws-ap-southeast-1`. Confirm the user's Neon project is in one of these regions before proceeding. Region coverage: https://neon.com/docs/get-started/backend-overview.md
+Before setup, confirm the project is in a [supported region](https://neon.com/docs/get-started/backend-overview.md) (`aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, or `aws-ap-southeast-1`). On Claimable Neon projects, Object Storage becomes available after the project is claimed.
 
 ## Architecture: Where Object Storage Fits
 
-Neon (Object Storage included) is **backend primitives, not full-stack app hosting**. Object Storage holds the files the app and its users produce — uploads, attachments, avatars, documents, generated images, backups — keyed from Postgres rows on the same branch. Two boundaries follow from that:
+Store each object's key in the Postgres row that references it. Use Neon Functions or the app's existing server-side code to manage uploads, access control, and delivery.
 
-- **Put a CDN in front of public assets.** A `public_read` object is read anonymously at `${AWS_ENDPOINT_URL_S3}/<bucket>/<object-key>` — the branch's storage endpoint, injected as an env var (see [Environment Variables](#environment-variables)). For assets a browser loads on every page view — avatars, product images, anything hot — use that as the origin for a Cloudflare or Vercel CDN, and set `Cache-Control` on `PutObject` so the edge knows how long to hold each object. A cached object is only as fresh as its key, so write each version to a new key (`avatars/<user-id>/<uuid>.jpg`) and repoint the key stored in Postgres, rather than overwriting one key and waiting out the TTL. The endpoint is branch-scoped, so a production CDN points at the production branch while preview branches read their own endpoint directly rather than sharing a cache. Private buckets stay on presigned URLs instead, which carry their signature in the query string.
-- **Static hosting: a bucket for small pages, a frontend host for the app.** A `public_read` bucket serves each object at its URL with the `Content-Type` set on `PutObject`, so a prototype or a small page that ships with a Neon backend can live next to it: Swagger UI, Mastra Studio, OAuth verification screens, sign-in pages for Neon Auth, and personal software. There is no website mode (`PutBucketWebsite` returns `501 Not Implemented`), so links must name the file (`/index.html`), and there are no SPA fallbacks or custom domains. There is also no CDN, so every page view is egress; put Cloudflare or another CDN in front even for these pages. Set caching on upload so the CDN and the browser can hold the files: put a content hash in each JS, CSS, and image file name (`app.3f9a1c.js`) and upload it with `Cache-Control: public, max-age=31536000, immutable`, and give HTML that keeps its name (`index.html`) a short `max-age` so a new upload shows up. A full app frontend belongs on a frontend hosting provider like Vercel (or Netlify, Cloudflare, etc.), which ships static hosting and a CDN.
+- **Direct browser uploads.** In a Neon Function or existing backend, authorize the upload and generate a key such as `uploads/<verified-user-id>/<uuid>` outside the application's asset paths. Issue a short-lived presigned URL for that key. The browser uploads directly to Object Storage using the upload instructions returned by `files.signedUploadUrl()`. Use a [Function Trigger](#processing-uploaded-files) for follow-up work.
+- **Private files.** Authorize the caller for the requested object. Issue a short-lived presigned URL for a direct download, or stream the object through a Function when the app needs to check access on every request or control response headers.
+- **Public assets.** Anyone can read an object in a `public_read` bucket at `${AWS_ENDPOINT_URL_S3}/<bucket>/<object-key>` (see [Environment Variables](#environment-variables)). For frequently requested files, use the production branch's endpoint as the origin for a CDN such as Cloudflare or Vercel. Read preview assets from their own branch endpoints to keep caches separate.
+- **Application pages.** A Function can serve bundled assets and stream larger objects alongside API routes on the same origin. A public bucket can serve a small page directly at an explicit path such as `/index.html`. Buckets have no website mode (`PutBucketWebsite` returns `501 Not Implemented`), SPA fallback, custom domain, or built-in CDN.
+
+For help choosing a delivery method, see `references/static-pages.md` in the `neon` skill. For bundling and streaming examples, see `references/static-assets.md` in `neon-functions`.
+
+### Caching public files
+
+Set `Content-Type` and `Cache-Control` on `PutObject`. Give each version a new key so cached files stay valid. For an avatar, upload to `avatars/<user-id>/<uuid>.jpg` and update the key in Postgres. For JS, CSS, and images with a content hash in the filename (e.g. `app.3f9a1c.js`), use `Cache-Control: public, max-age=31536000, immutable`. Give HTML at a stable path such as `index.html` a short `max-age` so browsers and CDNs pick up changes quickly.
+
+### Processing uploaded files
+
+Use a Function Trigger (`type: "storage_object_created"`) to invoke a Neon Function when a new object lands in a bucket. For example, set `prefix: "uploads/"` to process incoming images and write thumbnails under `thumbnails/` so the output doesn't trigger the Function again. The same pattern works for extracting document text, processing datasets, or indexing files for semantic search. Make the handler idempotent because Neon retries failed deliveries. See `references/function-triggers.md` in `neon-functions` for configuration and handler examples.
 
 ## Setup
 
@@ -80,7 +92,7 @@ export default defineConfig({
 });
 ```
 
-Provision the declared buckets on the linked branch:
+Provision the declared buckets on the linked branch. If `neon.ts` also reads `process.env` for Function settings, pass `--env <file>` to `neon deploy`, `neon config apply`, and `neon checkout --create` as described in the `neon` skill.
 
 ```bash
 neon deploy   # alias for `neon config apply`
@@ -96,7 +108,7 @@ neon config plan     # dry-run diff of what apply would change
 neon config apply    # create the declared buckets  (neon deploy is an alias)
 ```
 
-Buckets are **branch-scoped**: when a `neon.ts` is present, `neon checkout` applies the policy as it _creates_ a branch, so a fresh preview/CI branch comes up with its buckets already provisioned (and copy-on-write objects inherited from the parent). Checking out an _existing_ branch doesn't reconcile it — run `neon deploy` to apply changes. Provisioning (`config apply` / `deploy`), `link`, and `checkout` also pull the branch's S3 credentials into your local `.env.local`, so the same `env pull` step shown below happens for you on those commands.
+Buckets are **branch-scoped**: when a `neon.ts` is present, `neon checkout` applies the policy as it _creates_ a branch, so a fresh preview/CI branch comes up with its buckets already provisioned (and copy-on-write objects inherited from the parent). Checking out an _existing_ branch doesn't reconcile it — run `neon deploy` to apply changes. `config apply`, `deploy`, `link`, and `checkout` also pull the branch's S3 credentials into the project's env file (`neon env pull --help` shows which file). They skip Object Storage when that file already holds `AWS_*` keys that aren't Neon's.
 
 ## Environment Variables
 
@@ -126,7 +138,7 @@ The simplest, most portable way to read and write objects is the [Files SDK](htt
 Install it alongside the AWS S3 peer dependencies the adapter uses internally:
 
 ```bash
-npm install files-sdk @aws-sdk/client-s3 @aws-sdk/s3-presigned-post @aws-sdk/s3-request-presigner
+npm install files-sdk @aws-sdk/client-s3 @aws-sdk/lib-storage @aws-sdk/s3-presigned-post @aws-sdk/s3-request-presigner
 ```
 
 The adapter resolves its endpoint, region, and credentials from the same injected `AWS_*` env vars — pass only the bucket name:
@@ -198,7 +210,7 @@ const url = await getSignedUrl(
 
 ## Pairing Storage with the Database on a Branch
 
-The canonical pattern: an agent generates an image → `PutObject` into the `images` bucket → a row is inserted in Postgres → a presigned URL is returned on read. Store the bucket **key** (not the bytes) in a Postgres column, and presign on read. Because both the row and the object live on the same branch, they branch together and never drift.
+Upload generated files with `PutObject`, store their keys (not the bytes) in Postgres, and presign downloads on read. A preview branch inherits both the rows and the objects they reference.
 
 ## CLI Bucket and Object Commands
 
