@@ -298,8 +298,9 @@ The Anthropic SDK and google-genai work the same way for native provider feature
 Look up the model ID before you write it into code; an ID from memory or an older example can be retired and return `400 unknown model`. `GET /v1/models` lists the models your branch serves, with what each one supports and costs:
 
 ```bash
-curl -s "$NEON_AI_GATEWAY_BASE_URL/v1/models" \
-  -H "Authorization: Bearer $NEON_AI_GATEWAY_TOKEN" \
+# Load the variables here (.env or .env.local) instead of printing the file.
+(set -a; . ./.env.local; curl -fsS "$NEON_AI_GATEWAY_BASE_URL/v1/models" \
+  -H "Authorization: Bearer $NEON_AI_GATEWAY_TOKEN") \
   | jq -c '.data[] | select(.enabled) | {id, owned_by, description, endpoints, features, context_length, dimensions, pricing, release_date, expiration_date}'
 ```
 
@@ -310,7 +311,7 @@ Use the `id` as the `model` value, with no provider prefix. Narrow the list to m
 - **Embeddings:** `features.embeddings`. `dimensions` is the vector size.
 - **Decision models** for classifying or reranking: `endpoints` includes `/typesafe/v1/systemone`.
 
-If the user named none, compare `description`, `pricing`, `context_length`, and `release_date`, and tell them which model you chose.
+If more than one model is left, compare `description`, `pricing`, `context_length`, and `release_date`, and tell the user which one you chose. Prices are USD per token; if a price is `0`, check it on https://neon.com/models.
 
 For model-specific notes, see the [models](https://neon.com/docs/ai-gateway/models.md), [embeddings](https://neon.com/docs/ai-gateway/embeddings.md), and [decision models](https://neon.com/docs/ai-gateway/decisions.md) docs.
 
