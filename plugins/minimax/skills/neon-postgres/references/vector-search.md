@@ -24,7 +24,7 @@ CREATE EXTENSION IF NOT EXISTS lakebase_vector CASCADE;
 
 ## Prepare Embeddings
 
-Neon's [AI Gateway embeddings endpoint](https://neon.com/docs/ai-gateway/embeddings) is an OpenAI-compatible way to generate vectors for Lakebase Search. Pick an embedding model from `GET /v1/models` with `features.embeddings`; its `dimensions` is the vector size. This table uses 1024 dimensions as an example; set the column dimension to the output of the model and any `dimensions` parameter you choose:
+Neon's [AI Gateway embeddings endpoint](https://neon.com/docs/ai-gateway/embeddings) is an OpenAI-compatible way to generate vectors for Lakebase Search. Pick an embedding model with the [Choose a Model](https://neon.com/docs/ai/skills/neon-ai-gateway/SKILL.md) command in the `neon-ai-gateway` skill, filtered on `.features.embeddings`; its `dimensions` is the vector size. This table uses 1024 dimensions as an example; set the column dimension to the output of the model and any `dimensions` parameter you choose:
 
 ```sql
 CREATE TABLE documents (
