@@ -24,7 +24,7 @@ CREATE EXTENSION IF NOT EXISTS lakebase_vector CASCADE;
 
 ## Prepare Embeddings
 
-Neon's [AI Gateway embeddings endpoint](https://neon.com/docs/ai-gateway/embeddings) is an OpenAI-compatible way to generate vectors for Lakebase Search. Look up an embedding model with `GET /v1/models`: filter on `features.embeddings` and read `dimensions`. See "Choose a Model" in the `neon-ai-gateway` skill. This table uses 1024 dimensions as an example; set the column dimension to the output of the model and any `dimensions` parameter you choose:
+Neon's [AI Gateway embeddings endpoint](https://neon.com/docs/ai-gateway/embeddings) is an OpenAI-compatible way to generate vectors for Lakebase Search. Pick an embedding model from `GET /v1/models` with `features.embeddings`; its `dimensions` is the vector size. This table uses 1024 dimensions as an example; set the column dimension to the output of the model and any `dimensions` parameter you choose:
 
 ```sql
 CREATE TABLE documents (
@@ -71,7 +71,7 @@ const { embedding: queryEmbedding } = await embed({
 
 Skip empty imports before calling `embedMany`. It returns vectors in input order and splits requests according to the provider's item limit. For large imports, also split document text within the endpoint's token limits and keep database writes bounded.
 
-Some embedding models are trained with an instruction in front of queries, and some also with one in front of documents. Neither SDK adds them, so check the model card and adapt the instruction to your corpus. Keep the original `queryText` for BM25.
+Neither SDK adds a model's query instruction, so the examples prepend `queryPrompt` themselves. Keep the original `queryText` for BM25.
 
 ### OpenAI SDK Alternative
 

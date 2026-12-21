@@ -32,7 +32,7 @@ neon skills -s neon -y
 
 Currently available in `aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, and `aws-ap-southeast-1`.
 
-The Neon AI Gateway brings LLM and embedding inference to your Neon branch. One API and one Neon credential give you access to frontier and open-source models from many providers (Anthropic, OpenAI, Google, Meta, and more), plus embedding models, all hosted and powered by Databricks. The catalog changes over time; [Choose a Model](#choose-a-model) shows how to look up what your branch serves. Your existing OpenAI/Anthropic/Gemini SDK works by changing only the base URL.
+The Neon AI Gateway brings LLM and embedding inference to your Neon branch. One API and one Neon credential give you access to frontier and open-source models from many providers (Anthropic, OpenAI, Google, Meta, and more), plus embedding models, all hosted and powered by Databricks. Look up model IDs as shown in [Choose a Model](#choose-a-model). Your existing OpenAI/Anthropic/Gemini SDK works by changing only the base URL.
 
 Use this skill to help the user send model calls through the gateway, wire it into the AI SDK or Mastra, and switch providers without rewiring code. Deliver a working inference request, a configured agent, or a precise answer from the official Neon docs.
 
@@ -65,10 +65,10 @@ The AI Gateway is available on every Neon plan, including Free, and draws down p
 
 ### Enabling the gateway: credits and model access
 
-The AI Gateway is credential-gated rather than a provisioning step. On every plan, `neon env pull` resolves the branch credential and writes `NEON_AI_GATEWAY_BASE_URL` and `NEON_AI_GATEWAY_TOKEN` when `neon.ts` declares `aiGateway` or there is no `neon.ts`. With `aiGateway` declared, `neon config apply` / `deploy`, `neon link`, and `neon checkout` write them too. Whether the account can serve a model is decided per request:
+The AI Gateway is credential-gated rather than a provisioning step. On every plan, `neon env pull` resolves the branch credential and writes `NEON_AI_GATEWAY_BASE_URL` and `NEON_AI_GATEWAY_TOKEN` when `neon.ts` declares `aiGateway` or there is no `neon.ts`. With `aiGateway` declared, `neon config apply` / `deploy`, `neon link`, and `neon checkout` write them too; without a `neon.ts`, the pulls bundled into `init`, `link`, and `checkout` remove them, so run `neon env pull` again. Whether the account can serve a model is decided per request:
 
 - **No card and credits yet → no model is enabled.** An account that hasn't added a card and bought AI Gateway credits, which includes every new Free account, gets models from `GET /v1/models` with `enabled: false`, `unavailable_reason: "paid_plan_required"`, and a `recovery_url` pointing at the organization's Billing page, and a request returns `403` with the same `unavailable_reason`. Despite the name, the fix is adding a card and buying credits, not upgrading the plan. `neon env pull` (and the env pull bundled into `apply` / `deploy` / `checkout`) warns when no model is enabled, names the reason, and links the `recovery_url`.
-- **Locked models.** `neon env pull` also warns when some models are enabled but no flagship model is among them, and links to the branch's AI Gateway page in the Neon Console (`https://console.neon.tech/app/projects/<project-id>/branches/<branch-id>/ai-gateway`). That page lists locked models under **Some models are restricted**, grouped by reason, each with its fix: **Add a card** and buy credits, **Add credits** for prepaid credits, or Support for an account restriction or a model not available to the account. After the user buys credits, models unlock once Neon confirms access. No CLI warning does not mean every model is enabled; check the model's `enabled` value. See https://neon.com/docs/ai-gateway/troubleshooting.md.
+- **Locked models.** The branch's AI Gateway page in the Neon Console (`https://console.neon.tech/app/projects/<project-id>/branches/<branch-id>/ai-gateway`) lists locked models under **Some models are restricted**, each with its fix. A model missing from `GET /v1/models` or listed with `enabled: false` isn't callable, whether or not `neon env pull` warned. See https://neon.com/docs/ai-gateway/troubleshooting.md.
 - **Older CLI.** `neon` 8.23.3 and earlier refuse `aiGateway` on a Free plan with "isn't available on the Free plan". Update with `npm i -g neon@latest` (8.23.4 or later) and re-run.
 
 ## Setup
@@ -111,12 +111,10 @@ When `aiGateway` is enabled, Neon injects the gateway credentials as **Neon-bran
 
 > Neon injects **only** these two vars — it does **not** set `OPENAI_API_KEY` / `OPENAI_BASE_URL`. The `@neon/ai-sdk-provider` and Mastra's `neon/<model>` read `NEON_AI_GATEWAY_*` directly (zero config); for the plain OpenAI SDK / `@ai-sdk/openai`, build the client's `apiKey` + `baseURL` from them (shown below), or set your own `OPENAI_*` by hand (`env pull` leaves user-set vars untouched).
 
-Without a `neon.ts`, the env pulls bundled into `neon init`, `link`, and `checkout` leave these two variables out and remove ones an earlier pull wrote. Run `neon env pull` again after those commands.
-
 `NEON_AI_GATEWAY_BASE_URL` is the **bare host** — you append the dialect path yourself (which is exactly what the `@neon/ai-sdk-provider` does for you). The routes under the host are:
 
 - `/v1` — unified, OpenAI **Chat Completions**-compatible; recommended default, works with every provider (`/v1/chat/completions`).
-- `/openai/v1` — OpenAI **Responses** API (required for models that list no other endpoint); the `@ai-sdk/openai` provider uses the Responses API by default (`/openai/v1/responses`).
+- `/openai/v1` — OpenAI **Responses** API (required for models whose `endpoints` list only `/openai/v1/responses`); the `@ai-sdk/openai` provider uses the Responses API by default (`/openai/v1/responses`).
 - `/anthropic` — native Anthropic Messages (extended thinking, prompt caching). Give the Anthropic SDK this as its base URL and it appends `/v1/messages` itself, so the full request path is `/anthropic/v1/messages`.
 - `/gemini` — native Gemini `generateContent`. Give google-genai this as its base URL and it appends `/v1beta/models/<model>:generateContent` itself, so the full request path is `/gemini/v1beta/models/<model>:generateContent`.
 
@@ -227,7 +225,7 @@ const model = neon.embeddingModel("<embedding-model-id>");
 const providerOptions = { neon: { dimensions: 1024 } }; // the model's `dimensions`
 const { embeddings } = await embedMany({
   model,
-  values: documentBodies, // unprefixed document text
+  values: documentBodies,
   providerOptions,
   maxParallelCalls: 1,
 });
@@ -238,7 +236,7 @@ const { embedding } = await embed({
 });
 ```
 
-Some embedding models expect an instruction in front of queries, but not documents; check the model card. Keep the same model and dimensions for documents and queries, and keep the original query text for BM25. For schema, storage, batch limits, and an OpenAI SDK alternative, follow the `neon-postgres` skill's [vector search guide](https://neon.com/docs/ai/skills/neon-postgres/references/vector-search.md).
+Some embedding models expect an instruction in front of queries or documents; check the model card. Keep the same model and dimensions for documents and queries, and keep the original query text for BM25. For schema, storage, batch limits, and an OpenAI SDK alternative, follow the `neon-postgres` skill's [vector search guide](https://neon.com/docs/ai/skills/neon-postgres/references/vector-search.md).
 
 ## Build Agents with Mastra (Recommended)
 
@@ -297,32 +295,19 @@ The Anthropic SDK and google-genai work the same way for native provider feature
 
 ## Choose a Model
 
-Look up the model ID before you write it into code. The catalog adds and retires models, so an ID from memory or from a code example can return `400 unknown model`. In the examples in these skills, replace `<model-id>` with an ID you looked up.
-
-`GET /v1/models` lists the models your branch serves, with what each one supports and costs:
+Look up the model ID before you write it into code; an ID from memory or an older example can be retired and return `400 unknown model`. `GET /v1/models` lists the models your branch serves, with what each one supports and costs:
 
 ```bash
 curl -s "$NEON_AI_GATEWAY_BASE_URL/v1/models" \
   -H "Authorization: Bearer $NEON_AI_GATEWAY_TOKEN" \
-  | jq '.data[] | select(.enabled) | {id, owned_by, description, endpoints, features, context_length, dimensions, pricing, release_date, expiration_date}'
+  | jq -c '.data[] | select(.enabled) | {id, owned_by, description, endpoints, features, context_length, dimensions, pricing, release_date, expiration_date}'
 ```
 
-Use the `id` as the `model` value, with no provider prefix. If the user named a model or provider, use a match from the list. Otherwise filter by what the task needs, compare `description`, `pricing`, `context_length`, and `release_date`, and tell the user which model you chose:
+Use the `id` as the `model` value, with no provider prefix. If the user named a model or provider, use a match from the list. Otherwise filter on the `features` flag the task needs (`tool_call` for an agent with tools, `embeddings` for vectors, where `dimensions` is the vector size), compare `description`, `pricing`, `context_length`, and `release_date`, and tell the user which model you chose. Decision models for classifying or reranking are the ones whose `endpoints` include `/typesafe/v1/systemone`.
 
-| Task | Filter |
-| --- | --- |
-| Chat or text generation | `features.chat` |
-| Agent with tools | `features.tool_call` |
-| Structured output | `features.structured_output` |
-| Image generation with the OpenAI Responses tool | `features.image_generation` |
-| Embeddings | `features.embeddings`; `dimensions` is the vector size |
-| Decision model for classifying or reranking | `endpoints` includes `/typesafe/v1/systemone` |
+For model-specific notes, see the [models](https://neon.com/docs/ai-gateway/models.md), [embeddings](https://neon.com/docs/ai-gateway/embeddings.md), and [decision models](https://neon.com/docs/ai-gateway/decisions.md) docs.
 
-`endpoints` lists the routes a model accepts. A model that lists only `/openai/v1/responses` doesn't work on `/v1/chat/completions`.
-
-The docs cover what the list doesn't: [endpoints and response quirks per provider](https://neon.com/docs/ai-gateway/models.md), [embedding models](https://neon.com/docs/ai-gateway/embeddings.md), [image generation](https://neon.com/docs/ai-gateway/recipes/image-generation.md), and [decision models](https://neon.com/docs/ai-gateway/decisions.md). The full published catalog is at https://neon.com/models.json.
-
-A model can be in the published catalog and missing from `/v1/models` because the organization has no billing address. Calling it returns a `403` with an `unavailable_reason` and a `recovery_url` that the user can open to fix it.
+A model in https://neon.com/models.json can be missing from `/v1/models` when the organization has no billing address; calling it returns a `403` whose `recovery_url` opens the fix.
 
 ## Neon Documentation
 
