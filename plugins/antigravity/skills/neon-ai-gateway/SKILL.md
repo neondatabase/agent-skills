@@ -65,7 +65,7 @@ The AI Gateway is available on every Neon plan, including Free, and draws down p
 
 ### Enabling the gateway: credits and model access
 
-The AI Gateway is credential-gated rather than a provisioning step. On every plan, `neon env pull` resolves the branch credential and writes `NEON_AI_GATEWAY_BASE_URL` and `NEON_AI_GATEWAY_TOKEN` when `neon.ts` declares `aiGateway` or there is no `neon.ts`. With `aiGateway` declared, `neon config apply` / `deploy`, `neon link`, and `neon checkout` write them too; without a `neon.ts`, the pulls bundled into `init`, `link`, and `checkout` remove them, so run `neon env pull` again. Whether the account can serve a model is decided per request:
+The AI Gateway is credential-gated rather than a provisioning step. On every plan, `neon env pull` resolves the branch credential and writes `NEON_AI_GATEWAY_BASE_URL` and `NEON_AI_GATEWAY_TOKEN` when `neon.ts` declares `aiGateway` or there is no `neon.ts`. With `aiGateway` declared, `neon config apply` / `deploy`, `neon link`, and `neon checkout` write them too; without a `neon.ts`, the pulls bundled into `init`, `link`, and `checkout` skip them, so run `neon env pull` yourself. Whether the account can serve a model is decided per request:
 
 - **No card and credits yet → no model is enabled.** An account that hasn't added a card and bought AI Gateway credits, which includes every new Free account, gets models from `GET /v1/models` with `enabled: false`, `unavailable_reason: "paid_plan_required"`, and a `recovery_url` pointing at the organization's Billing page, and a request returns `403` with the same `unavailable_reason`. Despite the name, the fix is adding a card and buying credits, not upgrading the plan. `neon env pull` (and the env pull bundled into `apply` / `deploy` / `checkout`) warns when no model is enabled, names the reason, and links the `recovery_url`.
 - **Locked models.** The branch's AI Gateway page in the Neon Console (`https://console.neon.tech/app/projects/<project-id>/branches/<branch-id>/ai-gateway`) lists locked models under **Some models are restricted**, each with its fix. A model missing from `GET /v1/models` or listed with `enabled: false` isn't callable, whether or not `neon env pull` warned. See https://neon.com/docs/ai-gateway/troubleshooting.md.
@@ -186,7 +186,7 @@ For a full AI SDK agent deployed as a Neon Function (streaming, tool calling, im
 
 Images come from the OpenAI Responses `image_generation` built-in tool on a model with `features.image_generation`, on the `/openai/v1/responses` route. The gateway has no image model endpoint, so the AI SDK's `generateImage()` throws `NoSuchModelError`. Every image request follows two rules:
 
-- **Leave `model` off the image tool.** `@neon/ai-sdk-provider` 1.3.0+ then sends an image model the gateway supports. With the plain OpenAI SDK, set the image model named in the [image generation docs](https://neon.com/docs/ai-gateway/recipes/image-generation.md).
+- **Leave `model` off the image tool** with `@neon/ai-sdk-provider` 1.3.0+, which sends an image model the gateway supports. With an earlier version or the plain OpenAI SDK, set the image model named in the [image generation docs](https://neon.com/docs/ai-gateway/recipes/image-generation.md).
 - **Always stream.** A non-streaming response whose image is over 655,360 bytes fails with `400: The response content length cannot be greater than 655360 bytes long`, and most images are larger than that. Use `streamText`, never `generateText`, when the image tool is attached. With the plain OpenAI SDK, pass `stream: true` to `client.responses.create()`.
 
 ```typescript
@@ -303,7 +303,14 @@ curl -s "$NEON_AI_GATEWAY_BASE_URL/v1/models" \
   | jq -c '.data[] | select(.enabled) | {id, owned_by, description, endpoints, features, context_length, dimensions, pricing, release_date, expiration_date}'
 ```
 
-Use the `id` as the `model` value, with no provider prefix. If the user named a model or provider, use a match from the list. Otherwise filter on the `features` flag the task needs (`tool_call` for an agent with tools, `embeddings` for vectors, where `dimensions` is the vector size), compare `description`, `pricing`, `context_length`, and `release_date`, and tell the user which model you chose. Decision models for classifying or reranking are the ones whose `endpoints` include `/typesafe/v1/systemone`.
+Use the `id` as the `model` value, with no provider prefix. Narrow the list to models that fit the request, then match the model or provider the user named:
+
+- **Plain SDKs and HTTP:** `endpoints` must include the route you call. `@neon/ai-sdk-provider` and Mastra pick the route for you.
+- **Agents with tools:** `features.tool_call`. Run one full tool loop before you build on the model; a few models accept the tool call and reject the follow-up request.
+- **Embeddings:** `features.embeddings`. `dimensions` is the vector size.
+- **Decision models** for classifying or reranking: `endpoints` includes `/typesafe/v1/systemone`.
+
+If the user named none, compare `description`, `pricing`, `context_length`, and `release_date`, and tell them which model you chose.
 
 For model-specific notes, see the [models](https://neon.com/docs/ai-gateway/models.md), [embeddings](https://neon.com/docs/ai-gateway/embeddings.md), and [decision models](https://neon.com/docs/ai-gateway/decisions.md) docs.
 

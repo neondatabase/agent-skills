@@ -152,7 +152,7 @@ async function rerankWithDecisionModel(
 
 The SDK's `boolean` answer exposes the probability of yes as `answer.probability` (TypeSafe calls it `noul`). This is a probability that the passage answers the query, not a degree of completeness. Calibrate a threshold on judged no-match queries if the application must return "no answer."
 
-`batchSize = 80` matches the maximum candidate pool above. Each request must fit the model's context window (`context_length`), including all candidate text and questions; reduce the batch size for longer passages. Tune the shared timeout to the request's latency budget.
+`batchSize = 80` matches the maximum candidate pool above. Each request must fit the model's context window, including all candidate text and questions; reduce the batch size for longer passages. If `context_length` is `null` in `GET /v1/models`, check the [decision models docs](https://neon.com/docs/ai-gateway/decisions.md). Tune the shared timeout to the request's latency budget.
 
 The caller can catch reranking errors and use [RRF](#rrf-example) as a fallback.
 
