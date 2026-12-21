@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Official Neon plugins for Cursor",
-    "version": "3.1.5",
+    "version": "3.1.6",
     "pluginRoot": "plugins"
   },
   "plugins": [
