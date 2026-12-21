@@ -302,17 +302,18 @@ Look up the model ID before you write it into code; an ID from memory or an olde
 (set -a; . ./.env.local; curl -fsS "$NEON_AI_GATEWAY_BASE_URL/v1/models" \
   -H "Authorization: Bearer $NEON_AI_GATEWAY_TOKEN") \
   | jq -c '.data[] | select(.enabled and .expiration_date == null and .features.tool_call)
-    | {id, owned_by, description, endpoints, context_length, dimensions, release_date, input: .pricing.prompt, output: .pricing.completion}'
+    | {id, owned_by, description, endpoints, context_length, dimensions, release_date, expiration_date, input: .pricing.prompt, output: .pricing.completion}'
 ```
 
-Replace `.features.tool_call` with a filter for the request; the full list is long. Use the `id` as the `model` value, with no provider prefix.
+Replace `.features.tool_call` with the filter for the request. Use the `id` as the `model` value, with no provider prefix.
 
 - **Agents with tools:** `.features.tool_call`. Run one full tool loop before you build on the model; a few models accept the tool call and reject the follow-up request.
-- **Text, structured output, or image generation:** `.features.chat`, `.features.structured_output`, or `.features.image_generation`.
+- **Text, structured output, or image generation:** `(.features.chat or .features.responses)`, `.features.structured_output`, or `.features.image_generation`.
 - **Embeddings:** `.features.embeddings`. `dimensions` is the vector size.
 - **Decision models** for classifying or reranking: `(.endpoints | index("/typesafe/v1/systemone"))`.
 - **Plain SDKs and HTTP:** also require the route you call, such as `(.endpoints | index("/openai/v1/responses"))`. `@neon/ai-sdk-provider` and Mastra pick the route for you.
 - **A provider the user named:** also require `.owned_by == "anthropic"`, for example.
+- **A specific model the user named:** replace the whole filter with `.enabled and .id == "<model-id>"`. A model with an `expiration_date` still works until then; tell the user the date.
 
 If more than one model is left, compare `description`, price, `context_length`, and `release_date`, and tell the user which one you chose. Prices are USD per token. Don't treat a model with `0` for both prices as free.
 
