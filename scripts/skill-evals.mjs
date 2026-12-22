@@ -46,7 +46,13 @@ const SERVICES = {
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function request(url, token, method, body) {
+async function request(
+  url,
+  token,
+  method,
+  body,
+  repeatable = method === "GET",
+) {
   for (let attempt = 1; ; attempt++) {
     const response = await fetch(url, {
       method,
@@ -59,9 +65,9 @@ async function request(url, token, method, body) {
       signal: AbortSignal.timeout(60_000),
     }).catch((error) => error);
     if (response.ok) return response.status === 204 ? null : response.json();
-    // Only reads are repeated: a repeated launch would pay for a second session.
+    // Launches are never repeated: a second one would pay for another session.
     if (
-      method === "GET" &&
+      repeatable &&
       attempt < 5 &&
       !(response.status < 500 && response.status !== 429)
     ) {
@@ -74,7 +80,7 @@ async function request(url, token, method, body) {
   }
 }
 
-function gauge(method, path, body) {
+function gauge(method, path, body, repeatable) {
   const token = process.env.GAUGE_API_KEY;
   if (!token) throw new Error("GAUGE_API_KEY is not set");
   return request(
@@ -82,6 +88,7 @@ function gauge(method, path, body) {
     token,
     method,
     body,
+    repeatable,
   );
 }
 
@@ -162,11 +169,8 @@ async function prepare(version, templates, saved) {
   if (!missing.length) return ids;
   for (const { name, label } of version.skills) {
     const reference = `neondatabase/agent-skills/skills/${name}#${version.commit}`;
-    await gauge("POST", "/orgs/neon/skills", {
-      reference,
-      handle: name,
-      label,
-    });
+    const skill = { reference, handle: name, label };
+    await gauge("POST", "/orgs/neon/skills", skill, true);
   }
   for (const [template, wanted] of missing) {
     ids.set(template, (await gauge("POST", "/orgs/neon/eval-sets", wanted)).id);
