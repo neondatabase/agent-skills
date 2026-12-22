@@ -311,6 +311,23 @@ Shared pipeline shape (all three repos):
 
 **Repo-specific (keep — do not drop when aligning):** this repo also validates the root **Agent Plugins v1 package** and the Cursor and Claude **plugin manifests** under `plugins/`, and runs `.github/workflows/sync-postgres-skills.yml` (`npm run check:postgres-skills-upstream`) daily to catch upstream changes in `neondatabase/postgres-skills`. That's why `validate:ci` here is `validate:agent-plugin && validate:antigravity-plugin && validate:minimax-plugin && validate:plugins && validate:versions && validate:skills && validate:references && validate:skill-docs && validate:postgres-skills` (vs. skills + references in `neon-for-agent-platforms` and `postgres-skills`) and why this workflow also filters on `plugins/**`, `assets/**`, `vendor/**`, `plugin.json`, `mcp.json`, `kimi.plugin.json`, `.claude-plugin/**`, and `.cursor-plugin/**` (the Antigravity and MiniMax files live under `plugins/**`). Do not drop these client-specific filters: the Antigravity, Kimi, and MiniMax manifests and the two catalogs hold synced version fields, so losing one would let a version-bearing change skip `validate:versions`. Alignment means matching the shared shape above, **not** stripping this repo's plugin checks.
 
+### Skill evals
+
+`.github/workflows/skill-evals.yml` (job name **Skill evals**, specific to this repo) runs on every pull request to `main` that changes `skills/`. Coding agents get the skills from the merge commit and build 14 features in [Gauge](https://withgauge.com), one for each supported pair of app (new backend, new full-stack app, existing Next.js app, existing React + Vite app) and service (Auth, Functions, Object Storage, Realtime). The job writes the results to one pull request comment.
+
+Three checks can block the merge: Adoption (the agent chose the Neon service), Correctness (the feature does what was asked), and Deployed (it runs on Neon, for prompts that ask for that). For each prompt:
+
+1. One session runs with the skills from the pull request. If it passes, the prompt passes.
+2. If a check fails, three more sessions run. If any of them passes that check, the prompt passes.
+3. If all four fail the same check, three sessions run with the skills from `main`. The job fails when at least two of those pass the check.
+
+This catches a skill edit that makes agents fail a prompt every time. An edit that makes them fail only sometimes can pass.
+
+- Rerunning the job reuses finished sessions for the same skills, so it retries only what could not be tested. Change a skill to get new sessions.
+- Drafts and pull requests from forks skip the job.
+- `GAUGE_API_KEY` is a repository secret. The prompts, starter apps, and grading are Gauge evals tagged `skill-gate-template`; adding or removing one also needs a change to `TEMPLATE_COUNT` in [`scripts/skill-evals.mjs`](scripts/skill-evals.mjs).
+- To investigate a failure, open the session IDs from the comment in Gauge.
+
 **When you change CI/CD here** — workflow triggers, install hardening, `skills-ref` pinning, Dependabot config, or shared validate/link-check scripts — **apply the same change to [neondatabase/neon-for-agent-platforms](https://github.com/neondatabase/neon-for-agent-platforms) and [neondatabase/postgres-skills](https://github.com/neondatabase/postgres-skills)**, preserving each repo's intentional differences (this repo's plugin validation and `plugins/**` path filter).
 
 `neon-for-agent-platforms` has no `plugins/` directory and no root `plugin.json` yet, so `validate:agent-plugin`, `validate:antigravity-plugin`, `validate:minimax-plugin`, `validate:versions`, and the `assets/**`/`plugin.json`/`mcp.json`/`kimi.plugin.json` path filters do **not** port over as-is. Giving that repo its own portable manifest is a follow-up; until then, this is an intentional difference rather than drift. The same goes for `validate:skill-docs`, whose `SKILL_DOCS` map names only this repo's skills, and `validate:postgres-skills`, which checks a copy only this repo's npm package ships: neither is ported.

@@ -1,0 +1,57 @@
+name: Skill evals
+
+# Runs coding agents with the skills from the pull request and fails when they do
+# worse than with the skills on main. See "Skill evals" in AGENTS.md.
+
+on:
+  # No paths filter: a required check that never starts blocks the merge.
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: skill-evals-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  skill-evals:
+    name: Skill evals
+    # Only people with write access can push a branch here, and GitHub gives forks no secrets.
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on:
+      group: neondatabase-protected-runner-group
+      labels: linux-ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@05e31511f85b41b11d1cf0ef85d0992719546e2c # v2.21.0
+        with:
+          egress-policy: audit
+
+      - name: Check out the merge commit and main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+
+      - name: Compare the skills with main
+        env:
+          GAUGE_API_KEY: ${{ secrets.GAUGE_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/skill-evals.mjs run
+
+      - name: Stop the sessions of a canceled run
+        if: ${{ cancelled() }}
+        env:
+          GAUGE_API_KEY: ${{ secrets.GAUGE_API_KEY }}
+        run: node scripts/skill-evals.mjs cancel
