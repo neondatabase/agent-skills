@@ -103,6 +103,7 @@ function skillsAt(ref) {
 }
 
 // The name covers the skills and the whole template, so a result is only reused for the same test.
+// Pull requests never share evals: two jobs measuring main at once could reach different verdicts.
 function evalFor(template, { skills }) {
   const { version, setup, teardown, params, connectionIds } =
     template.lifecycle;
@@ -126,7 +127,8 @@ function evalFor(template, { skills }) {
     .update(JSON.stringify(body))
     .digest("hex")
     .slice(0, 12);
-  return { name: `skill-gate.${hash}.${promptOf(template)}`, ...body };
+  const scope = process.env.PR_NUMBER ?? "local";
+  return { name: `skill-gate.${scope}.${hash}.${promptOf(template)}`, ...body };
 }
 
 const promptOf = (template) =>
@@ -189,6 +191,7 @@ async function waitUntilGraded(runId) {
     if (run.finishedAt && (graded || run.status !== "SUCCEEDED")) return run;
     await sleep(15_000);
   }
+  await gauge("POST", `/runs/${runId}/cancel`);
   throw new Error(`Session ${runId} did not finish in time`);
 }
 

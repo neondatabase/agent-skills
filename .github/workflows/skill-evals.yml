@@ -48,10 +48,11 @@ jobs:
         env:
           GAUGE_API_KEY: ${{ secrets.GAUGE_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node scripts/skill-evals.mjs run
 
-      - name: Stop the sessions of a canceled run
-        if: ${{ cancelled() }}
+      - name: Stop sessions that are still running
+        if: ${{ failure() || cancelled() }}
         env:
           GAUGE_API_KEY: ${{ secrets.GAUGE_API_KEY }}
         run: node scripts/skill-evals.mjs cancel
