@@ -69,8 +69,15 @@ async function request(
       },
       body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(60_000),
-    }).catch((error) => error);
-    if (response.ok) return response.status === 204 ? null : response.json();
+    })
+      // Read the body here, so a response that breaks off is retried like any other failure.
+      .then(async (r) => ({
+        ok: r.ok,
+        status: r.status,
+        data: r.ok && r.status !== 204 ? await r.json() : null,
+      }))
+      .catch((error) => error);
+    if (response.ok) return response.data;
     // Launches get one attempt: a second one would pay for another session.
     if (
       attempt < attempts &&
