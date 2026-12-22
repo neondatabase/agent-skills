@@ -4,7 +4,7 @@
  * features, and fails when they do worse than with the skills on main.
  *
  *   node scripts/skill-evals.mjs run      # HEAD is the merge commit, HEAD^1 is main
- *   node scripts/skill-evals.mjs cancel   # stop the sessions `run` started for HEAD
+ *   node scripts/skill-evals.mjs cancel   # stop the sessions that `run` started
  *
  * The prompts, starter apps and grading live in Gauge as evals tagged
  * skill-gate-template. AGENTS.md describes when a result blocks the merge.
@@ -12,15 +12,23 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 const TEMPLATE_COUNT = 14;
-const BLOCKING_CHECKS = ["Adoption", "Correctness", "Deployed"];
+const REQUIRED_CHECKS = ["Adoption", "Correctness"];
+const BLOCKING_CHECKS = [...REQUIRED_CHECKS, "Deployed"];
 const PR_SESSIONS = 4;
 const MAIN_SESSIONS = 3;
 const MAIN_PASSES = 2;
 const SESSION_TIMEOUT_MS = 45 * 60_000;
-const KEEP_EVALS_MS = 30 * 24 * 60 * 60_000;
+// Every session creates a Neon project, and the eval organization has a project limit.
+const MAX_ACTIVE_SESSIONS = 20;
+const STARTED_FILE = path.join(
+  process.env.RUNNER_TEMP ?? tmpdir(),
+  "skill-evals-sessions.txt",
+);
 const COMMENT_MARKER = "<!-- skill-evals -->";
 const APPS = {
   backend: "New backend",
@@ -129,13 +137,29 @@ async function loadEvals() {
       `Expected ${TEMPLATE_COUNT} eval templates, found ${templates.length}`,
     );
   }
-  return {
-    templates,
-    saved: items.filter((item) => item.tags.includes("skill-gate")),
-  };
+  for (const { name, criteria } of templates) {
+    const missing = REQUIRED_CHECKS.filter(
+      (check) => !criteria.some((c) => c.name === check),
+    );
+    if (missing.length)
+      throw new Error(`${name} has no ${missing.join(" or ")} check`);
+  }
+  const saved = items
+    .filter((item) => item.tags.includes("skill-gate"))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return { templates, saved };
 }
 
 async function prepare(version, templates, saved) {
+  const ids = new Map();
+  const missing = [];
+  for (const template of templates) {
+    const wanted = evalFor(template, version);
+    const found = saved.find((item) => item.name === wanted.name);
+    if (found) ids.set(template, found.id);
+    else missing.push([template, wanted]);
+  }
+  if (!missing.length) return ids;
   for (const { name, label } of version.skills) {
     const reference = `neondatabase/agent-skills/skills/${name}#${version.commit}`;
     await gauge("POST", "/orgs/neon/skills", {
@@ -144,37 +168,28 @@ async function prepare(version, templates, saved) {
       label,
     });
   }
-  const ids = new Map();
-  for (const template of templates) {
-    const wanted = evalFor(template, version);
-    const found =
-      saved.find((item) => item.name === wanted.name) ??
-      (await gauge("POST", "/orgs/neon/eval-sets", wanted));
-    ids.set(template, found.id);
+  for (const [template, wanted] of missing) {
+    ids.set(template, (await gauge("POST", "/orgs/neon/eval-sets", wanted)).id);
   }
   return ids;
 }
 
-const listRuns = async (evalId) =>
-  (await gauge("GET", `/orgs/neon/eval-sets/${evalId}/runs?limit=50`)).items;
+// Gauge calls the grading state `judge` in lists and `grading` on a single run.
+const gradingOf = (run) => (run.grading ?? run.judge)?.status;
 
-async function waitFor(runId, done) {
+async function waitUntilGraded(runId) {
   const deadline = Date.now() + SESSION_TIMEOUT_MS;
   while (Date.now() < deadline) {
     const run = await gauge("GET", `/runs/${runId}`);
-    if (done(run)) return run;
+    const graded = ["COMPLETE", "FAILED"].includes(gradingOf(run));
+    if (run.finishedAt && (graded || run.status !== "SUCCEEDED")) return run;
     await sleep(15_000);
   }
   throw new Error(`Session ${runId} did not finish in time`);
 }
 
-const isGraded = (run) =>
-  run.finishedAt &&
-  (run.status !== "SUCCEEDED" ||
-    ["COMPLETE", "FAILED"].includes(run.grading?.status));
-
 function verdictsOf(run, checks) {
-  if (run.status !== "SUCCEEDED") return null;
+  if (run.status !== "SUCCEEDED" || gradingOf(run) !== "COMPLETE") return null;
   const passed = Object.fromEntries(
     run.criterionResults.map((c) => [c.name, c.passed]),
   );
@@ -183,36 +198,55 @@ function verdictsOf(run, checks) {
     : null;
 }
 
-async function finish(runId, checks) {
-  const run = await waitFor(runId, isGraded);
-  const verdicts = verdictsOf(run, checks);
-  if (verdicts || run.status !== "SUCCEEDED") return verdicts;
-  // The agent finished but a grade is missing. Grading again costs nothing.
-  await gauge("POST", `/runs/${runId}/regrade`);
-  await sleep(15_000);
-  return verdictsOf(await waitFor(runId, isGraded), checks);
+let active = 0;
+async function startSession(evalId, checks) {
+  while (active >= MAX_ACTIVE_SESSIONS) await sleep(1000);
+  active++;
+  try {
+    const { runIds } = await gauge(
+      "POST",
+      `/orgs/neon/eval-sets/${evalId}/run`,
+      {},
+    );
+    const [runId] = runIds;
+    appendFileSync(STARTED_FILE, `${runId}\n`);
+    let run = await waitUntilGraded(runId);
+    if (run.status === "SUCCEEDED" && !verdictsOf(run, checks)) {
+      // The agent finished but a grade is missing. Grading again costs nothing.
+      await gauge("POST", `/runs/${runId}/regrade`);
+      await sleep(15_000);
+      run = await waitUntilGraded(runId);
+    }
+    const verdicts = verdictsOf(run, checks);
+    if (!verdicts) console.log(`Session ${runId} has no usable result`);
+    return verdicts && { runId, verdicts };
+  } finally {
+    active--;
+  }
 }
 
-// Sessions that already ran for the same skills count, so rerunning the job cannot change a verdict.
+// The earliest graded sessions for the same skills count first, so a rerun cannot change a verdict.
 async function sessions(evalId, checks, count) {
-  const usable = (await listRuns(evalId))
-    .filter((run) => !run.finishedAt || run.status === "SUCCEEDED")
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  return Promise.all(
-    Array.from({ length: count }, async (_, index) => {
-      let runId = usable[index]?.id;
-      for (let attempt = 1; attempt <= 2; attempt++) {
-        runId ??= (
-          await gauge("POST", `/orgs/neon/eval-sets/${evalId}/run`, {})
-        ).runIds[0];
-        const verdicts = await finish(runId, checks);
-        if (verdicts) return { runId, verdicts };
-        console.log(`Session ${runId} has no usable result`);
-        runId = undefined;
-      }
-      throw new Error("Two sessions in a row had no usable result");
+  const { items } = await gauge(
+    "GET",
+    `/orgs/neon/eval-sets/${evalId}/runs?limit=50`,
+  );
+  const usable = items
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map((run) => ({ runId: run.id, verdicts: verdictsOf(run, checks) }))
+    .filter(({ verdicts }) => verdicts)
+    .slice(0, count);
+  const added = await Promise.all(
+    Array.from({ length: count - usable.length }, async () => {
+      const result =
+        (await startSession(evalId, checks)) ??
+        (await startSession(evalId, checks));
+      if (!result)
+        throw new Error("Two sessions in a row had no usable result");
+      return result;
     }),
   );
+  return [...usable, ...added];
 }
 
 async function compare(template, prEval, mainEval) {
@@ -296,9 +330,8 @@ async function publish(text, { create }) {
     );
   }
   if (!process.env.GITHUB_TOKEN) return;
-  const { number } = JSON.parse(
-    readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"),
-  );
+  const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+  const { number, head } = event.pull_request;
   const github = (method, path, body) =>
     request(
       `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}${path}`,
@@ -310,23 +343,14 @@ async function publish(text, { create }) {
     "GET",
     `/issues/${number}/comments?per_page=100`,
   );
-  const previous = comments.find((comment) =>
-    comment.body.startsWith(COMMENT_MARKER),
+  const previous = comments.find(
+    ({ user, body }) =>
+      user.login === "github-actions[bot]" && body.startsWith(COMMENT_MARKER),
   );
-  const body = `${COMMENT_MARKER}\n## Skill evals\n\n${text}`;
+  const body = `${COMMENT_MARKER}\n## Skill evals\n\n${text}\n\nTested commit ${head.sha}.`;
   if (previous)
     await github("PATCH", `/issues/comments/${previous.id}`, { body });
   else if (create) await github("POST", `/issues/${number}/comments`, { body });
-}
-
-async function removeOldEvals(saved) {
-  for (const item of saved.filter(
-    (s) => Date.now() - Date.parse(s.createdAt) > KEEP_EVALS_MS,
-  )) {
-    await gauge("DELETE", `/orgs/neon/eval-sets/${item.id}`).catch((error) =>
-      console.log(`Could not remove an old eval: ${error.message}`),
-    );
-  }
 }
 
 async function run() {
@@ -362,21 +386,24 @@ async function run() {
     }),
   );
   await publish(render(results), { create: true });
-  await removeOldEvals(saved);
   if (results.some((r) => ["worse", "not-tested"].includes(r.status)))
     process.exitCode = 1;
 }
 
 async function cancel() {
-  const { templates, saved } = await loadEvals();
-  const names = new Set(
-    templates.map((template) => evalFor(template, skillsAt("HEAD")).name),
+  if (!existsSync(STARTED_FILE)) return;
+  const runIds = readFileSync(STARTED_FILE, "utf8").trim().split("\n");
+  const results = await Promise.allSettled(
+    runIds.map(async (runId) => {
+      const { finishedAt } = await gauge("GET", `/runs/${runId}`);
+      if (finishedAt) return;
+      await gauge("POST", `/runs/${runId}/cancel`);
+      console.log(`Canceled session ${runId}`);
+    }),
   );
-  for (const { id } of saved.filter((item) => names.has(item.name))) {
-    for (const active of (await listRuns(id)).filter((r) => !r.finishedAt)) {
-      await gauge("POST", `/runs/${active.id}/cancel`);
-      console.log(`Canceled session ${active.id}`);
-    }
+  for (const { reason } of results.filter((r) => r.status === "rejected")) {
+    console.log(reason.message);
+    process.exitCode = 1;
   }
 }
 
