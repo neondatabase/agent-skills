@@ -102,8 +102,12 @@ function github(method, path, body) {
   return request(url, process.env.GITHUB_TOKEN, method, body);
 }
 
+const isFork = () =>
+  event.head_repository?.full_name !== process.env.GITHUB_REPOSITORY;
+
 async function setStatus(state, description) {
-  if (!event) return;
+  // A status belongs to the commit, so a fork with the same commit must not replace a branch's result.
+  if (!event || (isFork() && state !== "success")) return;
   const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID } = process.env;
   await github("POST", `/statuses/${pullRequest.head.sha}`, {
     context: "Skill evals",
@@ -454,15 +458,10 @@ async function evaluate(commit) {
     });
     return setStatus("success", "No skill changed");
   }
-  // A status belongs to the commit, so passing a fork here would also pass the same commit on a branch.
-  if (
-    event &&
-    event.head_repository.full_name !== process.env.GITHUB_REPOSITORY
-  ) {
-    return setStatus(
-      "failure",
-      "Skill changes from forks are not tested. Use a branch in this repository",
-    );
+  if (event && isFork()) {
+    const text =
+      "Skill changes from forks are not tested. Move the change to a branch in this repository to test it.";
+    return publish(text, { create: true });
   }
   const { templates, saved } = await loadEvals();
   const prEvals = await prepare(skillsAt(commit), templates, saved).catch(
