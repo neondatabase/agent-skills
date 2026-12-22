@@ -71,7 +71,7 @@ async function request(
       signal: AbortSignal.timeout(60_000),
     }).catch((error) => error);
     if (response.ok) return response.status === 204 ? null : response.json();
-    // Launches are never repeated: a second one would pay for another session.
+    // Launches get one attempt: a second one would pay for another session.
     if (
       attempt < attempts &&
       !(response.status < 500 && response.status !== 429)
@@ -97,9 +97,9 @@ function gauge(method, path, body, attempts) {
   );
 }
 
-function github(method, path, body) {
+function github(method, path, body, attempts) {
   const url = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}${path}`;
-  return request(url, process.env.GITHUB_TOKEN, method, body);
+  return request(url, process.env.GITHUB_TOKEN, method, body, attempts);
 }
 
 const isFork = () =>
@@ -109,12 +109,13 @@ async function setStatus(state, description) {
   // A status belongs to the commit, so a fork with the same commit must not replace a branch's result.
   if (!event || (isFork() && state !== "success")) return;
   const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID } = process.env;
-  await github("POST", `/statuses/${pullRequest.head.sha}`, {
+  const status = {
     context: "Skill evals",
     state,
     description,
     target_url: `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`,
-  });
+  };
+  await github("POST", `/statuses/${pullRequest.head.sha}`, status, 5);
 }
 
 async function findPullRequest() {
