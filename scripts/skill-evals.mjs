@@ -105,7 +105,7 @@ function github(method, path, body) {
 async function setStatus(state, description) {
   if (!event) return;
   const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID } = process.env;
-  await github("POST", `/statuses/${event.head_sha}`, {
+  await github("POST", `/statuses/${pullRequest.head.sha}`, {
     context: "Skill evals",
     state,
     description,
@@ -117,8 +117,12 @@ async function findPullRequest() {
   const head = encodeURIComponent(
     `${event.head_repository.full_name.split("/")[0]}:${event.head_branch}`,
   );
-  const found = await github("GET", `/pulls?state=open&base=main&head=${head}`);
-  return found.find((pr) => pr.head.sha === event.head_sha && !pr.draft);
+  // The current head, not the one in the event: a late run can cancel a newer one and must do its work.
+  const [found] = await github(
+    "GET",
+    `/pulls?state=open&base=main&head=${head}`,
+  );
+  return found?.draft ? undefined : found;
 }
 
 // The merge commit has main as its first parent and the pull request as its second.
@@ -133,7 +137,8 @@ async function fetchMergeCommit() {
         `refs/pull/${pullRequest.number}/merge`,
       );
       const commit = git("rev-parse", "FETCH_HEAD");
-      if (git("rev-parse", `${commit}^2`) === event.head_sha) return commit;
+      if (git("rev-parse", `${commit}^2`) === pullRequest.head.sha)
+        return commit;
     } catch (error) {
       console.log(`No merge commit yet: ${error.message.split("\n")[0]}`);
     }
@@ -416,7 +421,7 @@ async function publish(text, { create }) {
     ({ user, body }) =>
       user.login === "github-actions[bot]" && body.startsWith(COMMENT_MARKER),
   );
-  const body = `${COMMENT_MARKER}\n## Skill evals\n\n${text}\n\nTested commit ${event.head_sha}.`;
+  const body = `${COMMENT_MARKER}\n## Skill evals\n\n${text}\n\nTested commit ${pullRequest.head.sha}.`;
   if (previous)
     await github("PATCH", `/issues/comments/${previous.id}`, { body });
   else if (create) await github("POST", `/issues/${number}/comments`, { body });
