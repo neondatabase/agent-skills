@@ -313,20 +313,18 @@ Shared pipeline shape (all three repos):
 
 ### Skill evals
 
-`.github/workflows/skill-evals.yml` (job name **Skill evals**, specific to this repo) runs on every pull request to `main` that changes `skills/`. Coding agents get the skills from the merge commit and build 14 features in [Gauge](https://withgauge.com), one for each supported pair of app (new backend, new full-stack app, existing Next.js app, existing React + Vite app) and service (Auth, Functions, Object Storage, Realtime). The job writes the results to one pull request comment.
+`.github/workflows/skill-evals.yml` (job name **Skill evals**, this repo only) runs on every pull request to `main` and passes at once when `skills/` is unchanged. Otherwise coding agents build each prompt in [Gauge](https://withgauge.com) with the skills from the merge commit. The job fails when a prompt gets worse, meaning one check (Adoption, Correctness, or Deployed):
 
-Three checks can block the merge: Adoption (the agent chose the Neon service), Correctness (the feature does what was asked), and Deployed (it runs on Neon, for prompts that ask for that). For each prompt:
+1. fails in the first session,
+2. fails in three more sessions, and
+3. passes in at least two of three sessions with the skills from `main`.
 
-1. One session runs with the skills from the pull request. If it passes, the prompt passes.
-2. If a check fails, three more sessions run. If any of them passes that check, the prompt passes.
-3. If all four fail the same check, three sessions run with the skills from `main`. The job fails when at least two of those pass the check.
+The job also fails when a prompt could not be tested.
 
-This catches a skill edit that makes agents fail a prompt every time. An edit that makes them fail only sometimes can pass.
-
-- Rerunning the job reuses finished sessions for the same skills, so it retries only what could not be tested. Change a skill to get new sessions.
+- A rerun reuses finished sessions for the same skills, so it retries only untested prompts and cannot clear a "Worse" result.
 - Drafts and pull requests from forks skip the job.
-- `GAUGE_API_KEY` is a repository secret. The prompts, starter apps, and grading are Gauge evals tagged `skill-gate-template`; adding or removing one also needs a change to `TEMPLATE_COUNT` in [`scripts/skill-evals.mjs`](scripts/skill-evals.mjs).
-- To investigate a failure, open the session IDs from the comment in Gauge.
+- To investigate, open the Gauge session IDs listed in the pull request comment.
+- The prompts are Gauge evals tagged `skill-gate-template`, `scenario:<key in APPS>`, and `service:<key in SERVICES>`. Adding or removing one means changing `TEMPLATE_COUNT` in [`scripts/skill-evals.mjs`](scripts/skill-evals.mjs). `GAUGE_API_KEY` is a repository secret.
 
 **When you change CI/CD here** — workflow triggers, install hardening, `skills-ref` pinning, Dependabot config, or shared validate/link-check scripts — **apply the same change to [neondatabase/neon-for-agent-platforms](https://github.com/neondatabase/neon-for-agent-platforms) and [neondatabase/postgres-skills](https://github.com/neondatabase/postgres-skills)**, preserving each repo's intentional differences (this repo's plugin validation and `plugins/**` path filter).
 
