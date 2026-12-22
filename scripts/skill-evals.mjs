@@ -148,9 +148,9 @@ async function fetchMergeCommit() {
     }
     await sleep(15_000);
   }
-  throw new Error(
-    "GitHub has no merge commit for this pull request. Resolve conflicts with main and push",
-  );
+  throw new Error("GitHub has no merge commit for this pull request", {
+    cause: "Conflicts with main. Resolve them and push to run the evals",
+  });
 }
 
 function skillsAt(commit) {
@@ -342,7 +342,15 @@ async function compare(template, getPrEval, getMainEval) {
   }
   const failing = failsAll(pr);
 
-  const main = await sessions(await getMainEval(), checks, MAIN_SESSIONS);
+  const sessionIds = pr.map((run) => run.runId);
+  let main;
+  try {
+    main = await sessions(await getMainEval(), checks, MAIN_SESSIONS);
+  } catch (error) {
+    console.log(`${template.name}: no comparison with main: ${error.message}`);
+    const details = failing.map((check) => ({ check }));
+    return { status: "not-compared", details, sessions: sessionIds };
+  }
   const passes = (check) => main.filter((run) => run.verdicts[check]).length;
   const worse = failing.filter((check) => passes(check) >= MAIN_PASSES);
   return {
@@ -351,7 +359,7 @@ async function compare(template, getPrEval, getMainEval) {
       check,
       main: passes(check),
     })),
-    sessions: pr.map((run) => run.runId),
+    sessions: sessionIds,
   };
 }
 
@@ -364,17 +372,37 @@ function render(results) {
       passed: "Passed",
       worse: `**Worse: ${checks}**`,
       "fails-on-main": `Also fails on main: ${checks}`,
+      "not-compared": `Not compared: ${checks} failed ${PR_SESSIONS} of ${PR_SESSIONS} here`,
       "not-tested": "Could not be tested",
     }[result.status];
   };
-  const worse = results.filter((r) => r.status === "worse");
-  const untested = results.filter((r) => r.status === "not-tested");
-  const lines = [
-    worse.length
-      ? `Agents do worse with the skills in this pull request on ${worse.length} of ${results.length} prompts.`
-      : untested.length
-        ? `${untested.length} of ${results.length} prompts could not be tested. Rerun the job to try them again.`
-        : "No prompt got worse with the skills in this pull request.",
+  const having = (status) => results.filter((r) => r.status === status);
+  const worse = having("worse");
+  const notCompared = having("not-compared");
+  const untested = having("not-tested");
+  const total = results.length;
+  const lines = [];
+  if (worse.length) {
+    lines.push(
+      `Agents do worse with the skills in this pull request on ${worse.length} of ${total} prompts.`,
+    );
+  }
+  if (notCompared.length) {
+    lines.push(
+      `${notCompared.length} of ${total} prompts failed every session with this pull request's skills, but could not be compared with main. Treat them as likely regressions and rerun the job to finish the comparison.`,
+    );
+  }
+  if (untested.length) {
+    lines.push(
+      `${untested.length} of ${total} prompts could not be tested. This says nothing about the skills. Rerun the job to try them again.`,
+    );
+  }
+  if (!lines.length)
+    lines.push("No prompt got worse with the skills in this pull request.");
+  if (notCompared.length || untested.length) {
+    lines.push("To rerun, open Details on the Skill evals status.");
+  }
+  lines.push(
     "",
     `| App | ${Object.values(SERVICES).join(" | ")} |`,
     `| --- | ${Object.keys(SERVICES)
@@ -386,15 +414,30 @@ function render(results) {
           .map((service) => cell(app, service))
           .join(" | ")} |`,
     ),
-  ];
-  for (const { prompt, details, sessions: runs } of worse) {
+  );
+  if (worse.length || notCompared.length) {
+    lines.push(
+      "",
+      "Adoption: the agent used the Neon service. Correctness: the feature works as asked. Deployed: it runs on Neon.",
+    );
+  }
+  for (const { prompt, details, sessions: runs } of [
+    ...worse,
+    ...notCompared,
+  ]) {
     lines.push("", `\`${prompt}\``);
     for (const { check, main } of details) {
       lines.push(
-        `- ${check}: passed 0 of ${PR_SESSIONS} sessions here and ${main} of ${MAIN_SESSIONS} on main`,
+        `- ${check}: passed 0 of ${PR_SESSIONS} sessions here${main === undefined ? "" : ` and ${main} of ${MAIN_SESSIONS} on main`}`,
       );
     }
     lines.push(`- Gauge sessions: ${runs.join(", ")}`);
+  }
+  if (worse.length) {
+    lines.push(
+      "",
+      "Rerunning does not change a Worse result. Change the skill and push, or ask a maintainer with Gauge access to open the sessions above.",
+    );
   }
   return lines.join("\n");
 }
@@ -428,13 +471,16 @@ async function run() {
   pullRequest = await findPullRequest();
   if (!pullRequest)
     return console.log("No open pull request that is ready for review");
-  await setStatus("pending", "Coding agents are testing the skills");
+  await setStatus(
+    "pending",
+    "Coding agents are testing the skills (20 minutes or more)",
+  );
   try {
     await evaluate(await fetchMergeCommit());
   } catch (error) {
     await setStatus(
       "error",
-      "The evals could not run. Rerun the job to try again",
+      error.cause ?? "The evals could not run. Rerun the job to try again",
     );
     throw error;
   }
@@ -452,7 +498,7 @@ async function evaluate(commit) {
   }
   if (event && isFork()) {
     const text =
-      "Skill changes from forks are not tested. Move the change to a branch in this repository to test it.";
+      "Skill changes from forks are not tested, so this pull request cannot pass the Skill evals check. A maintainer can push these commits to a branch in neondatabase/agent-skills and open a pull request from it.";
     return publish(text, { create: true });
   }
   const { templates, saved } = await loadEvals();
@@ -499,13 +545,19 @@ async function evaluate(commit) {
       "failure",
       `Agents do worse on ${count("worse")} of ${results.length} prompts`,
     );
+  else if (count("not-compared"))
+    await setStatus(
+      "error",
+      `${count("not-compared")} prompts failed here and could not be compared with main. Rerun the job`,
+    );
   else if (count("not-tested"))
     await setStatus(
       "error",
       `${count("not-tested")} prompts could not be tested. Rerun the job`,
     );
   else await setStatus("success", "No prompt got worse");
-  if (count("worse") || count("not-tested")) process.exitCode = 1;
+  if (count("worse") || count("not-compared") || count("not-tested"))
+    process.exitCode = 1;
 }
 
 async function cancel() {

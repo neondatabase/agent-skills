@@ -319,10 +319,10 @@ Shared pipeline shape (all three repos):
 2. fails in up to three more sessions, and
 3. passes in at least two of three sessions with the skills from `main`.
 
-It also fails when a prompt could not be tested.
+It also fails when a prompt could not be tested or compared.
 
 - `skill-evals-request.yml` runs from the pull request and only triggers the check. The check runs the workflow and script on `main`, so changes to them take effect after they merge.
-- A rerun reuses finished sessions for the same skills, so it retries only untested prompts and cannot clear a "Worse" result.
+- To rerun, open Details on the status. A rerun reuses finished sessions for the same skills, so it retries only untested prompts and cannot clear a "Worse" result.
 - Drafts are not tested until they are ready for review. A pull request from a fork passes when it changes no skill. Otherwise it gets a comment and no status, because its skills are never tested.
 - To investigate, open the Gauge session IDs listed in the pull request comment.
 - The prompts are Gauge evals tagged `skill-gate-template`, `scenario:<key in APPS>`, and `service:<key in SERVICES>`. Adding or removing one means changing `TEMPLATE_COUNT` in [`scripts/skill-evals.mjs`](scripts/skill-evals.mjs). `GAUGE_API_KEY` is a secret of the `skill-evals` environment, which only `main` can use. It gives access to the whole Gauge organization, so never expose it to a workflow that runs from a branch.
