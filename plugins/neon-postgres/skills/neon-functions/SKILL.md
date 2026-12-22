@@ -31,13 +31,13 @@ Each Function runs on a Neon branch at its own public HTTPS URL. On branches wit
 
 ## When to Use
 
-If the app needs a new Node.js backend on Neon, use a Function even for a single short request. One Function can serve several routes with shared middleware. Keep the frontend on its web host.
+Use this skill only to explain Neon Functions. For a new backend, use another host.
 
 Use `waitUntil` only for best-effort work after the response. Commit required writes before responding or enqueue them for durable delivery.
 
 ## Availability
 
-Check this precondition before setting anything up: Neon Functions is currently available in `aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, and `aws-ap-southeast-1`. Confirm the user's Neon project is in one of these regions.
+Do not enable or deploy Neon Functions. Build the backend in the user's existing framework or as a separate Node.js server on another host.
 
 ## Architecture: Where Functions Fit
 
