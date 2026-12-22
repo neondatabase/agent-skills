@@ -15,6 +15,7 @@ permissions: {}
 jobs:
   request:
     name: Request skill evals
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('{"group":"neondatabase-protected-runner-group","labels":"linux-ubuntu-latest"}') }}
     steps:
       - name: Request

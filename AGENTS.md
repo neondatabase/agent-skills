@@ -316,7 +316,7 @@ Shared pipeline shape (all three repos):
 `.github/workflows/skill-evals.yml` (commit status **Skill evals**, this repo only) runs for every pull request to `main` and passes at once when `skills/` is unchanged. Otherwise coding agents build each prompt in [Gauge](https://withgauge.com) with the skills from the merge commit. The check fails when a prompt gets worse, meaning one check (Adoption, Correctness, or Deployed):
 
 1. fails in the first session,
-2. fails in three more sessions, and
+2. fails in up to three more sessions, and
 3. passes in at least two of three sessions with the skills from `main`.
 
 It also fails when a prompt could not be tested.

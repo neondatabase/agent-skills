@@ -242,21 +242,10 @@ async function registerSkills({ commit, skills }) {
   }
 }
 
-async function prepare(version, templates, saved) {
-  const ids = new Map();
-  const missing = [];
-  for (const template of templates) {
-    const wanted = evalFor(template, version);
-    const found = saved.find((item) => item.name === wanted.name);
-    if (found) ids.set(template, found.id);
-    else missing.push([template, wanted]);
-  }
-  if (!missing.length) return ids;
-  await registerSkills(version);
-  for (const [template, wanted] of missing) {
-    ids.set(template, (await gauge("POST", "/orgs/neon/eval-sets", wanted)).id);
-  }
-  return ids;
+async function findOrCreateEval(template, version, saved) {
+  const wanted = evalFor(template, version);
+  const found = saved.find((item) => item.name === wanted.name);
+  return (found ?? (await gauge("POST", "/orgs/neon/eval-sets", wanted))).id;
 }
 
 // Gauge calls the grading state `judge` in lists and `grading` on a single run.
@@ -268,7 +257,7 @@ async function waitUntilGraded(runId) {
     const run = await gauge("GET", `/runs/${runId}`);
     const graded = ["COMPLETE", "FAILED"].includes(gradingOf(run));
     if (run.finishedAt && (graded || run.status !== "SUCCEEDED")) return run;
-    await sleep(15_000);
+    await sleep(30_000);
   }
   await gauge("POST", `/runs/${runId}/cancel`);
   throw new Error(`Session ${runId} did not finish in time`);
@@ -335,7 +324,7 @@ async function sessions(evalId, checks, count) {
   return [...usable, ...added];
 }
 
-async function compare(template, prEval, mainEval) {
+async function compare(template, getPrEval, getMainEval) {
   const checks = BLOCKING_CHECKS.filter((check) =>
     template.criteria.some((c) => c.name === check),
   );
@@ -344,13 +333,16 @@ async function compare(template, prEval, mainEval) {
       runs.every((run) => run.verdicts[check] === false),
     );
 
-  let pr = await sessions(prEval, checks, 1);
-  if (!failsAll(pr).length) return { status: "passed" };
-  pr = await sessions(prEval, checks, PR_SESSIONS);
+  const prEval = await getPrEval();
+  let pr;
+  // Most failures are chance, so retry once before paying for the remaining sessions.
+  for (const count of [1, 2, PR_SESSIONS]) {
+    pr = await sessions(prEval, checks, count);
+    if (!failsAll(pr).length) return { status: "passed" };
+  }
   const failing = failsAll(pr);
-  if (!failing.length) return { status: "passed" };
 
-  const main = await sessions(await mainEval(), checks, MAIN_SESSIONS);
+  const main = await sessions(await getMainEval(), checks, MAIN_SESSIONS);
   const passes = (check) => main.filter((run) => run.verdicts[check]).length;
   const worse = failing.filter((check) => passes(check) >= MAIN_PASSES);
   return {
@@ -464,28 +456,29 @@ async function evaluate(commit) {
     return publish(text, { create: true });
   }
   const { templates, saved } = await loadEvals();
-  const prEvals = await prepare(skillsAt(commit), templates, saved).catch(
-    async (error) => {
-      await publish("The evals could not start. Rerun the job to try again.", {
-        create: true,
-      });
-      throw error;
-    },
-  );
-  let mainEvals;
+  const prSkills = skillsAt(commit);
+  const mainSkills = skillsAt(git("rev-parse", `${commit}^1`));
+  try {
+    await registerSkills(prSkills);
+  } catch (error) {
+    await publish("The evals could not start. Rerun the job to try again.", {
+      create: true,
+    });
+    throw error;
+  }
+  let mainRegistered;
   const mainEval = async (template) => {
-    mainEvals ??= prepare(
-      skillsAt(git("rev-parse", `${commit}^1`)),
-      templates,
-      saved,
-    );
-    return (await mainEvals).get(template);
+    mainRegistered ??= registerSkills(mainSkills);
+    await mainRegistered;
+    return findOrCreateEval(template, mainSkills, saved);
   };
   const results = await Promise.all(
     templates.map(async (template) => {
       const prompt = promptOf(template);
-      const result = await compare(template, prEvals.get(template), () =>
-        mainEval(template),
+      const result = await compare(
+        template,
+        () => findOrCreateEval(template, prSkills, saved),
+        () => mainEval(template),
       ).catch((error) => {
         console.log(`${prompt}: ${error.message}`);
         return { status: "not-tested" };
