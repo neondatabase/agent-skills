@@ -51,7 +51,7 @@ async function request(
   token,
   method,
   body,
-  repeatable = method === "GET",
+  attempts = method === "GET" ? 5 : 1,
 ) {
   for (let attempt = 1; ; attempt++) {
     const response = await fetch(url, {
@@ -67,11 +67,10 @@ async function request(
     if (response.ok) return response.status === 204 ? null : response.json();
     // Launches are never repeated: a second one would pay for another session.
     if (
-      repeatable &&
-      attempt < 5 &&
+      attempt < attempts &&
       !(response.status < 500 && response.status !== 429)
     ) {
-      await sleep(attempt * 5000);
+      await sleep(Math.min(attempt * 5000, 30_000));
       continue;
     }
     throw new Error(
@@ -80,7 +79,7 @@ async function request(
   }
 }
 
-function gauge(method, path, body, repeatable) {
+function gauge(method, path, body, attempts) {
   const token = process.env.GAUGE_API_KEY;
   if (!token) throw new Error("GAUGE_API_KEY is not set");
   return request(
@@ -88,7 +87,7 @@ function gauge(method, path, body, repeatable) {
     token,
     method,
     body,
-    repeatable,
+    attempts,
   );
 }
 
@@ -159,6 +158,20 @@ async function loadEvals() {
   return { templates, saved };
 }
 
+async function registerSkills({ commit, skills }) {
+  const { items } = await gauge("GET", "/orgs/neon/skills");
+  for (const { name, label } of skills) {
+    if (items.some((item) => item.name === name)) {
+      const { versions } = await gauge("GET", `/orgs/neon/skills/${name}`);
+      if (versions.some((version) => version.label === label)) continue;
+    }
+    const reference = `neondatabase/agent-skills/skills/${name}#${commit}`;
+    const skill = { reference, handle: name, label };
+    // Gauge can fail to read this repository for minutes at a time, so keep trying for about 15.
+    await gauge("POST", "/orgs/neon/skills", skill, 30);
+  }
+}
+
 async function prepare(version, templates, saved) {
   const ids = new Map();
   const missing = [];
@@ -169,11 +182,7 @@ async function prepare(version, templates, saved) {
     else missing.push([template, wanted]);
   }
   if (!missing.length) return ids;
-  for (const { name, label } of version.skills) {
-    const reference = `neondatabase/agent-skills/skills/${name}#${version.commit}`;
-    const skill = { reference, handle: name, label };
-    await gauge("POST", "/orgs/neon/skills", skill, true);
-  }
+  await registerSkills(version);
   for (const [template, wanted] of missing) {
     ids.set(template, (await gauge("POST", "/orgs/neon/eval-sets", wanted)).id);
   }
@@ -368,7 +377,14 @@ async function run() {
     return;
   }
   const { templates, saved } = await loadEvals();
-  const prEvals = await prepare(skillsAt("HEAD"), templates, saved);
+  const prEvals = await prepare(skillsAt("HEAD"), templates, saved).catch(
+    async (error) => {
+      await publish("The evals could not start. Rerun the job to try again.", {
+        create: true,
+      });
+      throw error;
+    },
+  );
   let mainEvals;
   const mainEval = async (template) => {
     mainEvals ??= prepare(skillsAt("HEAD^1"), templates, saved);
