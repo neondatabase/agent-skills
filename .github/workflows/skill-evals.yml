@@ -10,7 +10,7 @@ name: Skill evals
 on:
   workflow_run:
     workflows: [Skill evals request]
-    types: [completed]
+    types: [requested]
 
 permissions:
   contents: read
@@ -24,6 +24,7 @@ concurrency:
 jobs:
   evaluate:
     name: Compare with main
+    if: ${{ github.event.workflow_run.event == 'pull_request' }}
     runs-on:
       group: neondatabase-protected-runner-group
       labels: linux-ubuntu-latest

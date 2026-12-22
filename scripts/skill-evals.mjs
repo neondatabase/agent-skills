@@ -424,9 +424,6 @@ async function publish(text, { create }) {
 
 async function run() {
   if (!event) return evaluate(git("rev-parse", process.argv[3] ?? "HEAD"));
-  if (event.head_repository.full_name !== process.env.GITHUB_REPOSITORY) {
-    return setStatus("success", "Not run for pull requests from forks");
-  }
   pullRequest = await findPullRequest();
   if (!pullRequest)
     return console.log("No open pull request that is ready for review");
@@ -451,6 +448,16 @@ async function evaluate(commit) {
       create: false,
     });
     return setStatus("success", "No skill changed");
+  }
+  // A status belongs to the commit, so passing a fork here would also pass the same commit on a branch.
+  if (
+    event &&
+    event.head_repository.full_name !== process.env.GITHUB_REPOSITORY
+  ) {
+    return setStatus(
+      "failure",
+      "Skill changes from forks are not tested. Use a branch in this repository",
+    );
   }
   const { templates, saved } = await loadEvals();
   const prEvals = await prepare(skillsAt(commit), templates, saved).catch(
