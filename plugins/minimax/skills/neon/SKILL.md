@@ -141,7 +141,7 @@ For guidance on agent platforms that provision and operate Lakebase Postgres on 
 
 ### Installing and Updating Skills
 
-Install a missing skill with `neon skills -s <skill-name>`. For every new session, run `neon skills status` and update outdated skills with `neon skills update -y`. Skip this for skills that came from a plugin. If the plugin is outdated, suggest that the user update it. **Before you install or update skills, read [Installing the Right Skill](references/getting-started.md#installing-the-right-skill).**
+Install a missing skill with `neon skills -s <skill-name>`. For every new session, run `neon skills status` and update outdated skills with `neon skills update -y` after the user confirms. Skip this for skills that came from a plugin. If the plugin is outdated, suggest that the user update it. **Before you install or update skills, read [Installing the Right Skill](references/getting-started.md#installing-the-right-skill).**
 
 ## Getting Started with Neon
 
