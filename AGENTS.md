@@ -313,18 +313,19 @@ Shared pipeline shape (all three repos):
 
 ### Skill evals
 
-`.github/workflows/skill-evals.yml` (job name **Skill evals**, this repo only) runs on every pull request to `main` and passes at once when `skills/` is unchanged. Otherwise coding agents build each prompt in [Gauge](https://withgauge.com) with the skills from the merge commit. The job fails when a prompt gets worse, meaning one check (Adoption, Correctness, or Deployed):
+`.github/workflows/skill-evals.yml` (commit status **Skill evals**, this repo only) runs for every pull request to `main` and passes at once when `skills/` is unchanged. Otherwise coding agents build each prompt in [Gauge](https://withgauge.com) with the skills from the merge commit. The check fails when a prompt gets worse, meaning one check (Adoption, Correctness, or Deployed):
 
 1. fails in the first session,
 2. fails in three more sessions, and
 3. passes in at least two of three sessions with the skills from `main`.
 
-The job also fails when a prompt could not be tested.
+It also fails when a prompt could not be tested.
 
+- `skill-evals-request.yml` runs from the pull request and only triggers the check. The check runs the workflow and script on `main`, so changes to them take effect after they merge.
 - A rerun reuses finished sessions for the same skills, so it retries only untested prompts and cannot clear a "Worse" result.
-- Drafts and pull requests from forks skip the job.
+- Drafts are not tested until they are ready for review. Pull requests from forks pass without being tested.
 - To investigate, open the Gauge session IDs listed in the pull request comment.
-- The prompts are Gauge evals tagged `skill-gate-template`, `scenario:<key in APPS>`, and `service:<key in SERVICES>`. Adding or removing one means changing `TEMPLATE_COUNT` in [`scripts/skill-evals.mjs`](scripts/skill-evals.mjs). `GAUGE_API_KEY` is a repository secret.
+- The prompts are Gauge evals tagged `skill-gate-template`, `scenario:<key in APPS>`, and `service:<key in SERVICES>`. Adding or removing one means changing `TEMPLATE_COUNT` in [`scripts/skill-evals.mjs`](scripts/skill-evals.mjs). `GAUGE_API_KEY` is a secret of the `skill-evals` environment, which only `main` can use. It gives access to the whole Gauge organization, so never expose it to a workflow that runs from a branch.
 
 **When you change CI/CD here** — workflow triggers, install hardening, `skills-ref` pinning, Dependabot config, or shared validate/link-check scripts — **apply the same change to [neondatabase/neon-for-agent-platforms](https://github.com/neondatabase/neon-for-agent-platforms) and [neondatabase/postgres-skills](https://github.com/neondatabase/postgres-skills)**, preserving each repo's intentional differences (this repo's plugin validation and `plugins/**` path filter).
 

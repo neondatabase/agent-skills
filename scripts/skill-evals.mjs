@@ -3,8 +3,9 @@
  * Gives coding agents the skills from a pull request, asks them to build
  * features, and fails when they do worse than with the skills on main.
  *
- *   node scripts/skill-evals.mjs run      # HEAD is the merge commit, HEAD^1 is main
- *   node scripts/skill-evals.mjs cancel   # stop the sessions that `run` started
+ *   node scripts/skill-evals.mjs run             # for the pull request in the workflow_run event
+ *   node scripts/skill-evals.mjs run <commit>    # for a local merge commit, without reporting
+ *   node scripts/skill-evals.mjs cancel          # stop the sessions that `run` started
  *
  * The prompts, starter apps and grading live in Gauge as evals tagged
  * skill-gate-template. AGENTS.md describes when a result blocks the merge.
@@ -42,6 +43,11 @@ const SERVICES = {
   "object-storage": "Object Storage",
   realtime: "Realtime",
 };
+
+const event = process.env.GITHUB_TOKEN
+  ? JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8")).workflow_run
+  : undefined;
+let pullRequest;
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -91,13 +97,66 @@ function gauge(method, path, body, attempts) {
   );
 }
 
-function skillsAt(ref) {
-  const commit = git("rev-parse", ref);
-  const skills = git("ls-tree", commit, "skills/")
-    .split("\n")
-    .map((line) => line.match(/^\d+ tree (\w+)\tskills\/(.+)$/))
-    .filter(Boolean)
-    .map(([, tree, name]) => ({ name, label: `tree-${tree.slice(0, 12)}` }));
+function github(method, path, body) {
+  const url = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}${path}`;
+  return request(url, process.env.GITHUB_TOKEN, method, body);
+}
+
+async function setStatus(state, description) {
+  if (!event) return;
+  const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID } = process.env;
+  await github("POST", `/statuses/${event.head_sha}`, {
+    context: "Skill evals",
+    state,
+    description,
+    target_url: `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`,
+  });
+}
+
+async function findPullRequest() {
+  const head = encodeURIComponent(
+    `${event.head_repository.full_name.split("/")[0]}:${event.head_branch}`,
+  );
+  const found = await github("GET", `/pulls?state=open&base=main&head=${head}`);
+  return found.find((pr) => pr.head.sha === event.head_sha && !pr.draft);
+}
+
+// The merge commit has main as its first parent and the pull request as its second.
+async function fetchMergeCommit() {
+  for (let attempt = 1; attempt <= 10; attempt++) {
+    try {
+      git(
+        "fetch",
+        "--quiet",
+        "--depth=2",
+        "origin",
+        `refs/pull/${pullRequest.number}/merge`,
+      );
+      const commit = git("rev-parse", "FETCH_HEAD");
+      if (git("rev-parse", `${commit}^2`) === event.head_sha) return commit;
+    } catch (error) {
+      console.log(`No merge commit yet: ${error.message.split("\n")[0]}`);
+    }
+    await sleep(15_000);
+  }
+  throw new Error(
+    "GitHub has no merge commit for this pull request. Resolve conflicts with main and push",
+  );
+}
+
+function skillsAt(commit) {
+  const skills = git("ls-tree", "-z", commit, "skills/")
+    .split("\0")
+    .filter((entry) => /^\d+ tree /.test(entry))
+    .map((entry) => {
+      const [, tree, name] =
+        entry.match(/^\d+ tree (\w+)\tskills\/([a-z0-9-]+)$/) ?? [];
+      if (!name)
+        throw new Error(
+          "A skill folder name has characters other than a-z, 0-9 and -",
+        );
+      return { name, label: `tree-${tree.slice(0, 12)}` };
+    });
   return { commit, skills };
 }
 
@@ -126,8 +185,10 @@ function evalFor(template, { skills }) {
     .update(JSON.stringify(body))
     .digest("hex")
     .slice(0, 12);
-  const scope = process.env.PR_NUMBER ?? "local";
-  return { name: `skill-gate.${scope}.${hash}.${promptOf(template)}`, ...body };
+  return {
+    name: `skill-gate.${pullRequest?.number ?? "local"}.${hash}.${promptOf(template)}`,
+    ...body,
+  };
 }
 
 const promptOf = (template) =>
@@ -345,16 +406,8 @@ async function publish(text, { create }) {
       `## Skill evals\n\n${text}\n`,
     );
   }
-  if (!process.env.GITHUB_TOKEN) return;
-  const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
-  const { number, head } = event.pull_request;
-  const github = (method, path, body) =>
-    request(
-      `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}${path}`,
-      process.env.GITHUB_TOKEN,
-      method,
-      body,
-    );
+  if (!event) return;
+  const { number } = pullRequest;
   const comments = await github(
     "GET",
     `/issues/${number}/comments?per_page=100`,
@@ -363,21 +416,44 @@ async function publish(text, { create }) {
     ({ user, body }) =>
       user.login === "github-actions[bot]" && body.startsWith(COMMENT_MARKER),
   );
-  const body = `${COMMENT_MARKER}\n## Skill evals\n\n${text}\n\nTested commit ${head.sha}.`;
+  const body = `${COMMENT_MARKER}\n## Skill evals\n\n${text}\n\nTested commit ${event.head_sha}.`;
   if (previous)
     await github("PATCH", `/issues/comments/${previous.id}`, { body });
   else if (create) await github("POST", `/issues/${number}/comments`, { body });
 }
 
 async function run() {
-  if (git("rev-parse", "HEAD:skills") === git("rev-parse", "HEAD^1:skills")) {
+  if (!event) return evaluate(git("rev-parse", process.argv[3] ?? "HEAD"));
+  if (event.head_repository.full_name !== process.env.GITHUB_REPOSITORY) {
+    return setStatus("success", "Not run for pull requests from forks");
+  }
+  pullRequest = await findPullRequest();
+  if (!pullRequest)
+    return console.log("No open pull request that is ready for review");
+  await setStatus("pending", "Coding agents are testing the skills");
+  try {
+    await evaluate(await fetchMergeCommit());
+  } catch (error) {
+    await setStatus(
+      "error",
+      "The evals could not run. Rerun the job to try again",
+    );
+    throw error;
+  }
+}
+
+async function evaluate(commit) {
+  if (
+    git("rev-parse", `${commit}:skills`) ===
+    git("rev-parse", `${commit}^1:skills`)
+  ) {
     await publish("This pull request does not change any skill.", {
       create: false,
     });
-    return;
+    return setStatus("success", "No skill changed");
   }
   const { templates, saved } = await loadEvals();
-  const prEvals = await prepare(skillsAt("HEAD"), templates, saved).catch(
+  const prEvals = await prepare(skillsAt(commit), templates, saved).catch(
     async (error) => {
       await publish("The evals could not start. Rerun the job to try again.", {
         create: true,
@@ -387,7 +463,11 @@ async function run() {
   );
   let mainEvals;
   const mainEval = async (template) => {
-    mainEvals ??= prepare(skillsAt("HEAD^1"), templates, saved);
+    mainEvals ??= prepare(
+      skillsAt(git("rev-parse", `${commit}^1`)),
+      templates,
+      saved,
+    );
     return (await mainEvals).get(template);
   };
   const results = await Promise.all(
@@ -409,8 +489,19 @@ async function run() {
     }),
   );
   await publish(render(results), { create: true });
-  if (results.some((r) => ["worse", "not-tested"].includes(r.status)))
-    process.exitCode = 1;
+  const count = (status) => results.filter((r) => r.status === status).length;
+  if (count("worse"))
+    await setStatus(
+      "failure",
+      `Agents do worse on ${count("worse")} of ${results.length} prompts`,
+    );
+  else if (count("not-tested"))
+    await setStatus(
+      "error",
+      `${count("not-tested")} prompts could not be tested. Rerun the job`,
+    );
+  else await setStatus("success", "No prompt got worse");
+  if (count("worse") || count("not-tested")) process.exitCode = 1;
 }
 
 async function cancel() {

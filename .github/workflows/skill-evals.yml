@@ -1,31 +1,33 @@
 name: Skill evals
 
-# Runs coding agents with the skills from the pull request and fails when they do
-# worse than with the skills on main. See "Skill evals" in AGENTS.md.
+# Runs coding agents with the skills from a pull request and fails its commit when
+# they do worse than with the skills on main. See "Skill evals" in AGENTS.md.
+#
+# workflow_run always uses the workflow and script on main, and the skill-evals
+# environment only accepts main, so a branch cannot read the key. Never check out
+# or run pull request code here: the script only reads its skills as git objects.
 
 on:
-  # No paths filter: a required check that never starts blocks the merge.
-  pull_request:
-    branches:
-      - main
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_run:
+    workflows: [Skill evals request]
+    types: [completed]
 
 permissions:
   contents: read
   pull-requests: write
+  statuses: write
 
 concurrency:
-  group: skill-evals-${{ github.event.pull_request.number }}
+  group: skill-evals-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: true
 
 jobs:
-  skill-evals:
-    name: Skill evals
-    # Only people with write access can push a branch here, and GitHub gives forks no secrets.
-    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+  evaluate:
+    name: Compare with main
     runs-on:
       group: neondatabase-protected-runner-group
       labels: linux-ubuntu-latest
+    environment: skill-evals
     timeout-minutes: 180
     steps:
       - name: Harden the runner (Audit all outbound calls)
@@ -33,10 +35,9 @@ jobs:
         with:
           egress-policy: audit
 
-      - name: Check out the merge commit and main
+      - name: Check out main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
           persist-credentials: false
 
       - name: Set up Node.js
@@ -48,11 +49,11 @@ jobs:
         env:
           GAUGE_API_KEY: ${{ secrets.GAUGE_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node scripts/skill-evals.mjs run
 
       - name: Stop sessions that are still running
         if: ${{ failure() || cancelled() }}
         env:
           GAUGE_API_KEY: ${{ secrets.GAUGE_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/skill-evals.mjs cancel
