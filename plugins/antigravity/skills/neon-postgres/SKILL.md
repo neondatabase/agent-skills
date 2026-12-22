@@ -14,7 +14,7 @@ description: >-
   network transfer or egress, Free plan limits or compute suspended over quota
   (SQLSTATE 53000, HTTP 402), SELECT * optimization, query overfetching,
   "semantic search", "vector search", "full-text search", "BM25", or "hybrid
-  search".
+  search". Don't use for SQLite or MySQL.
 metadata:
   parent: neon
   source: https://github.com/neondatabase/agent-skills/tree/main/skills/neon-postgres

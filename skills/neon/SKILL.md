@@ -14,7 +14,7 @@ description: >-
   realtime, logs, Loki, Grafana, observability,
   postgres, database, backend, Claimable Neon, neon.new, a no-signup database,
   or pairing Neon with Upstash for cache, Redis, rate limiting, queues, or
-  background jobs.
+  background jobs. Don't use for non-Neon backends.
 metadata:
   source: https://github.com/neondatabase/agent-skills/tree/main/skills/neon
 ---
