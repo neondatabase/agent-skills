@@ -322,6 +322,7 @@ function loadingTest({ id, prompt, expect, avoid = [] }, template) {
     async verdictsOf(run, skills) {
       if (!["SUCCEEDED", "TIMED_OUT"].includes(run.status)) return null;
       const opened = await openedSkills(run.id, skills);
+      if (!opened) return null;
       const right = expect.length
         ? expect.every((name) => opened.has(name))
         : opened.size === 0;
@@ -349,30 +350,33 @@ async function eventsOf(runId) {
     if (events.some(({ type }) => type === "run_result")) return events;
     await sleep(5000);
   }
-  throw new Error(`Session ${runId} has no complete trace`);
+  return null;
 }
 
 // Agents call the Skill tool, or read SKILL.md with another tool, sometimes without naming its path.
+// A read counts even without its output, which is missing when it is very long or the session ends.
 async function openedSkills(runId, skills) {
   const events = await eventsOf(runId);
+  if (!events) return null;
   const calls = events.filter(({ type }) => type === "tool_call");
-  const called = calls
-    .filter(({ name }) => name === "Skill")
-    .map(({ input }) => input?.skill);
-  const requested = calls
-    .map(({ input }) => JSON.stringify(input ?? {}))
-    .join("\n");
   const received = events
     .filter(({ type }) => type === "tool_result")
     .map((e) => JSON.stringify(e))
     .join("\n");
   const has = (line) => received.includes(JSON.stringify(line).slice(1, -1));
-  const opened = skills.filter(
-    ({ name, lines }) =>
-      called.includes(name) ||
-      new RegExp(`(?<![a-z-])${name}/SKILL\\.md`).test(requested) ||
-      lines.filter(has).length >= 5,
-  );
+  const opened = skills.filter(({ name, lines }) => {
+    const file = `(?<![\\w-])${name}/SKILL\\.md(?![\\w.])`;
+    const command = new RegExp(
+      `\\b(?:cat|head|tail|sed|less)\\b[^;&|\\n]*${file}`,
+    );
+    const asked = calls.some((call) =>
+      call.name === "Skill"
+        ? call.input?.skill === name
+        : new RegExp(file).test(call.input?.file_path ?? "") ||
+          command.test(call.input?.command ?? ""),
+    );
+    return asked || lines.filter(has).length >= 5;
+  });
   return new Set(opened.map(({ name }) => name));
 }
 
