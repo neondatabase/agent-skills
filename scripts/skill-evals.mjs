@@ -304,6 +304,7 @@ function loadingTest({ id, prompt, expect, avoid = [] }, template) {
     kind: "loading",
     prompt: id,
     expect,
+    avoid,
     checks: [LOADING_CHECK],
     body: {
       promptText: prompt,
@@ -326,6 +327,7 @@ function loadingTest({ id, prompt, expect, avoid = [] }, template) {
         : opened.size === 0;
       return {
         [LOADING_CHECK]: right && !avoid.some((name) => opened.has(name)),
+        opened: [...opened],
       };
     },
   };
@@ -505,6 +507,7 @@ async function compare(test, prSkills, mainSkills, saved, registerMain) {
   const failing = failsAll(pr);
 
   const sessionIds = pr.map((run) => run.runId);
+  const opened = [...new Set(pr.flatMap((run) => run.verdicts.opened ?? []))];
   let main;
   try {
     await registerMain();
@@ -513,7 +516,7 @@ async function compare(test, prSkills, mainSkills, saved, registerMain) {
   } catch (error) {
     console.log(`${test.prompt}: no comparison with main: ${error.message}`);
     const details = failing.map((check) => ({ check }));
-    return { status: "not-compared", details, sessions: sessionIds };
+    return { status: "not-compared", details, sessions: sessionIds, opened };
   }
   const passes = (check) => main.filter((run) => run.verdicts[check]).length;
   const worse = failing.filter((check) => passes(check) >= MAIN_PASSES);
@@ -524,10 +527,11 @@ async function compare(test, prSkills, mainSkills, saved, registerMain) {
       main: passes(check),
     })),
     sessions: sessionIds,
+    opened,
   };
 }
 
-function render(results) {
+function render(results, skipped) {
   const cell = (app, service) => {
     const result = results.find((r) => r.app === app && r.service === service);
     if (!result) return "";
@@ -585,6 +589,11 @@ function render(results) {
     "",
     `Skill loading: agents opened the right skills for ${opened} of ${loading.length} prompts.`,
   );
+  if (skipped.length) {
+    lines.push(
+      `Not run, because this pull request removes a skill they expect: ${skipped.map((id) => `\`${id}\``).join(", ")}.`,
+    );
+  }
   const alsoOnMain = loading.filter((r) => r.status === "fails-on-main");
   if (alsoOnMain.length) {
     lines.push(
@@ -597,7 +606,7 @@ function render(results) {
       "Adoption: the agent used the Neon service. Correctness: the feature works as asked. Deployed: it runs on Neon. Skill loading: the agent opened the skills in evals/skill-triggers.json for that prompt.",
     );
   }
-  for (const { prompt, expect, details, sessions: runs } of [
+  for (const { prompt, expect, avoid, opened, details, sessions: runs } of [
     ...worse,
     ...notCompared,
   ]) {
@@ -607,8 +616,11 @@ function render(results) {
         `- ${check}: passed 0 of ${PR_SESSIONS} sessions here${main === undefined ? "" : ` and ${main} of ${MAIN_SESSIONS} on main`}`,
       );
     }
-    if (expect)
+    if (expect) {
       lines.push(`- Expected skills: ${expect.join(", ") || "no Neon skill"}`);
+      if (avoid.length) lines.push(`- Must not open: ${avoid.join(", ")}`);
+      lines.push(`- Opened here: ${opened.join(", ") || "no Neon skill"}`);
+    }
     lines.push(`- Gauge sessions: ${runs.join(", ")}`);
   }
   if (worse.length) {
@@ -686,7 +698,23 @@ async function evaluate(commit) {
   const prSkills = skillsAt(commit, [head, main]);
   const mainSkills = skillsAt(main, [main]);
   const newApp = templates.find((template) => !template.repoUrl);
-  const cases = JSON.parse(readFileSync("evals/skill-triggers.json", "utf8"));
+  const allCases = JSON.parse(
+    readFileSync("evals/skill-triggers.json", "utf8"),
+  );
+  // Removing or renaming a skill is only deliberate when the pull request also stops expecting it.
+  const prCases = JSON.parse(
+    git("show", `${commit}:evals/skill-triggers.json`),
+  );
+  const known = new Set([
+    ...prSkills.map(({ name }) => name),
+    ...prCases.flatMap(({ expect }) => expect),
+  ]);
+  const cases = allCases.filter(({ expect }) =>
+    expect.every((name) => known.has(name)),
+  );
+  const skipped = allCases
+    .filter((c) => !cases.includes(c))
+    .map(({ id }) => id);
   const tests = [
     ...templates.map(featureTest),
     ...cases.map((c) => loadingTest(c, newApp)),
@@ -714,11 +742,11 @@ async function evaluate(commit) {
         return { status: "not-tested" };
       });
       console.log(`${test.prompt}: ${result.status}`);
-      const { kind, prompt, expect, app, service } = test;
-      return { kind, prompt, expect, app, service, ...result };
+      const { kind, prompt, expect, avoid, app, service } = test;
+      return { kind, prompt, expect, avoid, app, service, ...result };
     }),
   );
-  await publish(render(results), { create: true });
+  await publish(render(results, skipped), { create: true });
   const count = (status) => results.filter((r) => r.status === status).length;
   if (count("worse"))
     await setStatus(
