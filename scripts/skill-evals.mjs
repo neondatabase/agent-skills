@@ -419,7 +419,8 @@ async function registerSkills(skills) {
 async function findOrCreateEval(test, skills, saved) {
   const wanted = evalFor(test, skills);
   const found = saved.find((item) => item.name === wanted.name);
-  return (found ?? (await gauge("POST", "/orgs/neon/eval-sets", wanted))).id;
+  // A repeated create only leaves a spare eval, because the oldest one is used.
+  return (found ?? (await gauge("POST", "/orgs/neon/eval-sets", wanted, 5))).id;
 }
 
 // Gauge calls the grading state `judge` in lists and `grading` on a single run.
@@ -770,6 +771,27 @@ async function evaluate(commit) {
   else await setStatus("success", "No prompt got worse");
   if (count("worse") || count("not-compared") || count("not-tested"))
     process.exitCode = 1;
+  if (event) {
+    await removeClosedEvals(saved).catch((error) =>
+      console.log(`Could not remove old evals: ${error.message}`),
+    );
+  }
+}
+
+// Gauge lists every eval at once, so evals of closed pull requests are removed. Their sessions stay in Gauge.
+async function removeClosedEvals(saved) {
+  const numberOf = ({ name }) => name.match(/^skill-gate\.(\d+)\./)?.[1];
+  const numbers = new Set(
+    saved.map(numberOf).filter((n) => n && Number(n) !== pullRequest.number),
+  );
+  for (const number of numbers) {
+    const { state } = await github("GET", `/pulls/${number}`);
+    if (state !== "closed") continue;
+    for (const { id } of saved.filter((item) => numberOf(item) === number)) {
+      await gauge("DELETE", `/orgs/neon/eval-sets/${id}`);
+    }
+    console.log(`Removed the evals of #${number}`);
+  }
 }
 
 async function cancel() {
