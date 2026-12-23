@@ -372,7 +372,8 @@ async function openedSkills(runId, skills) {
     const asked = calls.some((call) =>
       call.name === "Skill"
         ? call.input?.skill === name
-        : new RegExp(file).test(call.input?.file_path ?? "") ||
+        : (call.name === "Read" &&
+            new RegExp(file).test(call.input?.file_path ?? "")) ||
           command.test(call.input?.command ?? ""),
     );
     return asked || lines.filter(has).length >= 5;
