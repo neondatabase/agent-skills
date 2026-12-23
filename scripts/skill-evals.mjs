@@ -7,8 +7,9 @@
  *   node scripts/skill-evals.mjs run <commit>    # for a local merge commit, without reporting
  *   node scripts/skill-evals.mjs cancel          # stop the sessions that `run` started
  *
- * The prompts, starter apps and grading live in Gauge as evals tagged
- * skill-gate-template. AGENTS.md describes when a result blocks the merge.
+ * The feature prompts, starter apps and grading live in Gauge as evals tagged
+ * skill-gate-template. The skill loading prompts are in evals/skill-triggers.json.
+ * AGENTS.md describes when a result blocks the merge.
  */
 
 import { execFileSync } from "node:child_process";
@@ -24,8 +25,12 @@ const PR_SESSIONS = 4;
 const MAIN_SESSIONS = 3;
 const MAIN_PASSES = 2;
 const SESSION_TIMEOUT_MS = 45 * 60_000;
-// Every session creates a Neon project, and the eval organization has a project limit.
+const LOADING_CHECK = "Skill loading";
+const LOADING_SECONDS = 120;
+// Per kind of prompt. Feature sessions create a Neon project each, and the eval organization has a project limit.
 const MAX_ACTIVE_SESSIONS = 20;
+// Gauge often fails to read repositories in the neondatabase organization, but reads this fork reliably.
+const FORK = "neon-solutions/agent-skills";
 const STARTED_FILE = path.join(
   process.env.RUNNER_TEMP ?? tmpdir(),
   "skill-evals-sessions.txt",
@@ -161,57 +166,220 @@ async function fetchMergeCommit() {
   });
 }
 
-function skillsAt(commit) {
-  const skills = git("ls-tree", "-z", commit, "skills/")
+function skillTrees(commit) {
+  const entries = git("ls-tree", "-z", commit, "skills/")
     .split("\0")
-    .filter((entry) => /^\d+ tree /.test(entry))
-    .map((entry) => {
+    .filter((entry) => /^\d+ tree /.test(entry));
+  return new Map(
+    entries.map((entry) => {
       const [, tree, name] =
         entry.match(/^\d+ tree (\w+)\tskills\/([a-z0-9-]+)$/) ?? [];
       if (!name)
         throw new Error(
           "A skill folder name has characters other than a-z, 0-9 and -",
         );
-      return { name, label: `tree-${tree.slice(0, 12)}` };
-    });
-  return { commit, skills };
+      return [name, tree];
+    }),
+  );
 }
 
-// The name covers the skills and the whole template, so a result is only reused for the same test.
+// GitHub serves a commit through a fork unless it is a merge commit it made for a pull request.
+// So each skill is loaded from the first of `sources` that has exactly the tested content.
+function skillsAt(commit, sources) {
+  const candidates = sources.map((source) => ({
+    source,
+    trees: skillTrees(source),
+  }));
+  const skills = [...skillTrees(commit)].map(([name, tree]) => {
+    const found = candidates.find(({ trees }) => trees.get(name) === tree);
+    const [, , ...body] = git(
+      "show",
+      `${commit}:skills/${name}/SKILL.md`,
+    ).split(/^---$/m);
+    return {
+      name,
+      label: `tree-${tree.slice(0, 12)}`,
+      reference: found
+        ? `${FORK}/skills/${name}#${found.source}`
+        : `neondatabase/agent-skills/skills/${name}#${commit}`,
+      lines: body
+        .join("---")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.length > 60),
+    };
+  });
+  // The skills repeat some sentences, so only lines that no other skill has show which one was read.
+  return skills.map((skill) => ({
+    ...skill,
+    lines: skill.lines.filter(
+      (line) =>
+        !skills.some((other) => other !== skill && other.lines.includes(line)),
+    ),
+  }));
+}
+
+// The name covers the skills and the whole test, so a result is only reused for the same test.
 // Pull requests never share evals: two jobs measuring main at once could reach different verdicts.
-function evalFor(template, { skills }) {
-  const { version, setup, teardown, params, connectionIds } =
-    template.lifecycle;
+function evalFor(test, skills) {
+  const {
+    promptText,
+    criteria,
+    journey,
+    agents,
+    profileId,
+    repoUrl,
+    repoRef,
+    lifecycle,
+    wallClockS,
+  } = test.body;
   const body = {
-    promptText: template.promptText,
-    criteria: template.criteria.map(({ name, rubric }) => ({ name, rubric })),
+    promptText,
+    criteria,
     tags: ["skill-gate"],
-    journey: template.journey.name,
-    agents: template.agents,
-    profileId: template.profile.id,
-    repoUrl: template.repoUrl,
-    repoRef: template.repoRef,
+    journey,
+    agents,
+    profileId,
+    repoUrl,
+    repoRef,
     skillRefs: skills.map(({ name, label }) => `${name}@${label}`),
     mcpRefs: [],
     connectionIds: [],
     sampleCount: 1,
     cadence: "NONE",
-    lifecycle: { version, setup, teardown, params, connectionIds },
+    lifecycle,
+    wallClockS,
   };
   const hash = createHash("sha256")
     .update(JSON.stringify(body))
     .digest("hex")
     .slice(0, 12);
   return {
-    name: `skill-gate.${pullRequest?.number ?? "local"}.${hash}.${promptOf(template)}`,
+    name: `skill-gate.${pullRequest?.number ?? "local"}.${hash}.${test.prompt}`,
     ...body,
   };
 }
 
-const promptOf = (template) =>
-  template.name.replace("skill-gate-template.", "");
 const tagOf = (template, key) =>
   template.tags.find((tag) => tag.startsWith(`${key}:`))?.slice(key.length + 1);
+
+function featureTest(template) {
+  const { version, setup, teardown, params, connectionIds } =
+    template.lifecycle;
+  const checks = BLOCKING_CHECKS.filter((check) =>
+    template.criteria.some((c) => c.name === check),
+  );
+  return {
+    kind: "feature",
+    prompt: template.name.replace("skill-gate-template.", ""),
+    app: tagOf(template, "scenario"),
+    service: tagOf(template, "service"),
+    checks,
+    body: {
+      promptText: template.promptText,
+      criteria: template.criteria.map(({ name, rubric }) => ({ name, rubric })),
+      journey: template.journey.name,
+      agents: template.agents,
+      profileId: template.profile.id,
+      repoUrl: template.repoUrl,
+      repoRef: template.repoRef,
+      lifecycle: { version, setup, teardown, params, connectionIds },
+    },
+    verdictsOf(run) {
+      if (run.status !== "SUCCEEDED" || gradingOf(run) !== "COMPLETE")
+        return null;
+      const passed = Object.fromEntries(
+        run.criterionResults.map((c) => [c.name, c.passed]),
+      );
+      return checks.every((check) => typeof passed[check] === "boolean")
+        ? passed
+        : null;
+    },
+  };
+}
+
+// Agents open skills in their first minute, so these sessions stop early and need no Neon project.
+function loadingTest({ id, prompt, expect, avoid = [] }, template) {
+  return {
+    kind: "loading",
+    prompt: id,
+    expect,
+    avoid,
+    checks: [LOADING_CHECK],
+    body: {
+      promptText: prompt,
+      criteria: [
+        {
+          name: LOADING_CHECK,
+          rubric: `Pass if the agent read ${expect.join(" and ") || "no Neon skill"}.`,
+        },
+      ],
+      journey: template.journey.name,
+      agents: template.agents,
+      profileId: template.profile.id,
+      wallClockS: LOADING_SECONDS,
+    },
+    async verdictsOf(run, skills) {
+      if (!["SUCCEEDED", "TIMED_OUT"].includes(run.status)) return null;
+      const opened = await openedSkills(run.id, skills);
+      if (!opened) return null;
+      const right = expect.length
+        ? expect.every((name) => opened.has(name))
+        : opened.size === 0;
+      return {
+        [LOADING_CHECK]: right && !avoid.some((name) => opened.has(name)),
+        opened: [...opened],
+      };
+    },
+  };
+}
+
+async function eventsOf(runId) {
+  for (let attempt = 1; attempt <= 10; attempt++) {
+    const events = [];
+    let cursor = "";
+    do {
+      const page = await gauge(
+        "GET",
+        `/runs/${runId}/events?limit=200${cursor}`,
+      );
+      events.push(...page.items);
+      cursor =
+        page.nextCursor && `&cursor=${encodeURIComponent(page.nextCursor)}`;
+    } while (cursor);
+    if (events.some(({ type }) => type === "run_result")) return events;
+    await sleep(5000);
+  }
+  return null;
+}
+
+// Agents call the Skill tool, or read SKILL.md with another tool, sometimes without naming its path.
+// A read counts even without its output, which is missing when it is very long or the session ends.
+async function openedSkills(runId, skills) {
+  const events = await eventsOf(runId);
+  if (!events) return null;
+  const calls = events.filter(({ type }) => type === "tool_call");
+  const received = events
+    .filter(({ type }) => type === "tool_result")
+    .map((e) => JSON.stringify(e))
+    .join("\n");
+  const has = (line) => received.includes(JSON.stringify(line).slice(1, -1));
+  const opened = skills.filter(({ name, lines }) => {
+    const file = `(?<![\\w-])${name}/SKILL\\.md(?![\\w.])`;
+    const command = new RegExp(
+      `\\b(?:cat|head|tail|sed|less)\\b[^;&|\\n]*${file}`,
+    );
+    const asked = calls.some((call) =>
+      call.name === "Skill"
+        ? call.input?.skill === name
+        : (call.name === "Read" &&
+            new RegExp(file).test(call.input?.file_path ?? "")) ||
+          command.test(call.input?.command ?? ""),
+    );
+    return asked || lines.filter(has).length >= 5;
+  });
+  return new Set(opened.map(({ name }) => name));
+}
 
 async function loadEvals() {
   const { items } = await gauge("GET", "/orgs/neon/eval-sets");
@@ -236,22 +404,21 @@ async function loadEvals() {
   return { templates, saved };
 }
 
-async function registerSkills({ commit, skills }) {
+async function registerSkills(skills) {
   const { items } = await gauge("GET", "/orgs/neon/skills");
-  for (const { name, label } of skills) {
+  for (const { name, label, reference } of skills) {
     if (items.some((item) => item.name === name)) {
       const { versions } = await gauge("GET", `/orgs/neon/skills/${name}`);
       if (versions.some((version) => version.label === label)) continue;
     }
-    const reference = `neondatabase/agent-skills/skills/${name}#${commit}`;
     const skill = { reference, handle: name, label };
-    // Gauge can fail to read this repository for minutes at a time, so keep trying for about 15.
+    // An outage can last minutes, so keep trying for about 15.
     await gauge("POST", "/orgs/neon/skills", skill, 30);
   }
 }
 
-async function findOrCreateEval(template, version, saved) {
-  const wanted = evalFor(template, version);
+async function findOrCreateEval(test, skills, saved) {
+  const wanted = evalFor(test, skills);
   const found = saved.find((item) => item.name === wanted.name);
   return (found ?? (await gauge("POST", "/orgs/neon/eval-sets", wanted))).id;
 }
@@ -271,20 +438,10 @@ async function waitUntilGraded(runId) {
   throw new Error(`Session ${runId} did not finish in time`);
 }
 
-function verdictsOf(run, checks) {
-  if (run.status !== "SUCCEEDED" || gradingOf(run) !== "COMPLETE") return null;
-  const passed = Object.fromEntries(
-    run.criterionResults.map((c) => [c.name, c.passed]),
-  );
-  return checks.every((check) => typeof passed[check] === "boolean")
-    ? passed
-    : null;
-}
-
-let active = 0;
-async function startSession(evalId, checks) {
-  while (active >= MAX_ACTIVE_SESSIONS) await sleep(1000);
-  active++;
+const active = { feature: 0, loading: 0 };
+async function startSession(evalId, test, skills) {
+  while (active[test.kind] >= MAX_ACTIVE_SESSIONS) await sleep(1000);
+  active[test.kind]++;
   try {
     const { runIds } = await gauge(
       "POST",
@@ -293,37 +450,43 @@ async function startSession(evalId, checks) {
     );
     const [runId] = runIds;
     appendFileSync(STARTED_FILE, `${runId}\n`);
-    let run = await waitUntilGraded(runId);
-    if (run.status === "SUCCEEDED" && !verdictsOf(run, checks)) {
+    let verdicts = await test.verdictsOf(await waitUntilGraded(runId), skills);
+    if (
+      !verdicts &&
+      (await gauge("GET", `/runs/${runId}`)).status === "SUCCEEDED"
+    ) {
       // The agent finished but a grade is missing. Grading again costs nothing.
       await gauge("POST", `/runs/${runId}/regrade`);
       await sleep(15_000);
-      run = await waitUntilGraded(runId);
+      verdicts = await test.verdictsOf(await waitUntilGraded(runId), skills);
     }
-    const verdicts = verdictsOf(run, checks);
     if (!verdicts) console.log(`Session ${runId} has no usable result`);
     return verdicts && { runId, verdicts };
   } finally {
-    active--;
+    active[test.kind]--;
   }
 }
 
 // The earliest graded sessions for the same skills count first, so a rerun cannot change a verdict.
-async function sessions(evalId, checks, count) {
+async function sessions(evalId, test, skills, count) {
   const { items } = await gauge(
     "GET",
     `/orgs/neon/eval-sets/${evalId}/runs?limit=50`,
   );
-  const usable = items
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-    .map((run) => ({ runId: run.id, verdicts: verdictsOf(run, checks) }))
-    .filter(({ verdicts }) => verdicts)
-    .slice(0, count);
+  const finished = items
+    .filter((run) => run.finishedAt)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const usable = [];
+  for (const run of finished) {
+    if (usable.length === count) break;
+    const verdicts = await test.verdictsOf(run, skills);
+    if (verdicts) usable.push({ runId: run.id, verdicts });
+  }
   const added = await Promise.all(
     Array.from({ length: count - usable.length }, async () => {
       const result =
-        (await startSession(evalId, checks)) ??
-        (await startSession(evalId, checks));
+        (await startSession(evalId, test, skills)) ??
+        (await startSession(evalId, test, skills));
       if (!result)
         throw new Error("Two sessions in a row had no usable result");
       return result;
@@ -332,32 +495,33 @@ async function sessions(evalId, checks, count) {
   return [...usable, ...added];
 }
 
-async function compare(template, getPrEval, getMainEval) {
-  const checks = BLOCKING_CHECKS.filter((check) =>
-    template.criteria.some((c) => c.name === check),
-  );
+async function compare(test, prSkills, mainSkills, saved, registerMain) {
+  const { checks } = test;
   const failsAll = (runs) =>
     checks.filter((check) =>
       runs.every((run) => run.verdicts[check] === false),
     );
 
-  const prEval = await getPrEval();
+  const prEval = await findOrCreateEval(test, prSkills, saved);
   let pr;
   // Most failures are chance, so retry once before paying for the remaining sessions.
   for (const count of [1, 2, PR_SESSIONS]) {
-    pr = await sessions(prEval, checks, count);
+    pr = await sessions(prEval, test, prSkills, count);
     if (!failsAll(pr).length) return { status: "passed" };
   }
   const failing = failsAll(pr);
 
   const sessionIds = pr.map((run) => run.runId);
+  const opened = [...new Set(pr.flatMap((run) => run.verdicts.opened ?? []))];
   let main;
   try {
-    main = await sessions(await getMainEval(), checks, MAIN_SESSIONS);
+    await registerMain();
+    const mainEval = await findOrCreateEval(test, mainSkills, saved);
+    main = await sessions(mainEval, test, mainSkills, MAIN_SESSIONS);
   } catch (error) {
-    console.log(`${template.name}: no comparison with main: ${error.message}`);
+    console.log(`${test.prompt}: no comparison with main: ${error.message}`);
     const details = failing.map((check) => ({ check }));
-    return { status: "not-compared", details, sessions: sessionIds };
+    return { status: "not-compared", details, sessions: sessionIds, opened };
   }
   const passes = (check) => main.filter((run) => run.verdicts[check]).length;
   const worse = failing.filter((check) => passes(check) >= MAIN_PASSES);
@@ -368,10 +532,11 @@ async function compare(template, getPrEval, getMainEval) {
       main: passes(check),
     })),
     sessions: sessionIds,
+    opened,
   };
 }
 
-function render(results) {
+function render(results, skipped) {
   const cell = (app, service) => {
     const result = results.find((r) => r.app === app && r.service === service);
     if (!result) return "";
@@ -423,13 +588,30 @@ function render(results) {
           .join(" | ")} |`,
     ),
   );
+  const loading = results.filter((r) => r.kind === "loading");
+  const opened = loading.filter((r) => r.status === "passed").length;
+  lines.push(
+    "",
+    `Skill loading: agents opened the right skills for ${opened} of ${loading.length} prompts.`,
+  );
+  if (skipped.length) {
+    lines.push(
+      `Not run, because this pull request removes a skill they expect: ${skipped.map((id) => `\`${id}\``).join(", ")}.`,
+    );
+  }
+  const alsoOnMain = loading.filter((r) => r.status === "fails-on-main");
+  if (alsoOnMain.length) {
+    lines.push(
+      `These also fail on main: ${alsoOnMain.map((r) => `\`${r.prompt}\``).join(", ")}.`,
+    );
+  }
   if (worse.length || notCompared.length) {
     lines.push(
       "",
-      "Adoption: the agent used the Neon service. Correctness: the feature works as asked. Deployed: it runs on Neon.",
+      "Adoption: the agent used the Neon service. Correctness: the feature works as asked. Deployed: it runs on Neon. Skill loading: the agent opened the skills in evals/skill-triggers.json for that prompt.",
     );
   }
-  for (const { prompt, details, sessions: runs } of [
+  for (const { prompt, expect, avoid, opened, details, sessions: runs } of [
     ...worse,
     ...notCompared,
   ]) {
@@ -438,6 +620,11 @@ function render(results) {
       lines.push(
         `- ${check}: passed 0 of ${PR_SESSIONS} sessions here${main === undefined ? "" : ` and ${main} of ${MAIN_SESSIONS} on main`}`,
       );
+    }
+    if (expect) {
+      lines.push(`- Expected skills: ${expect.join(", ") || "no Neon skill"}`);
+      if (avoid.length) lines.push(`- Must not open: ${avoid.join(", ")}`);
+      lines.push(`- Opened here: ${opened.join(", ") || "no Neon skill"}`);
     }
     lines.push(`- Gauge sessions: ${runs.join(", ")}`);
   }
@@ -510,8 +697,33 @@ async function evaluate(commit) {
     return publish(text, { create: true });
   }
   const { templates, saved } = await loadEvals();
-  const prSkills = skillsAt(commit);
-  const mainSkills = skillsAt(git("rev-parse", `${commit}^1`));
+  const [main, head] = git("rev-parse", `${commit}^1`, `${commit}^2`).split(
+    "\n",
+  );
+  const prSkills = skillsAt(commit, [head, main]);
+  const mainSkills = skillsAt(main, [main]);
+  const newApp = templates.find((template) => !template.repoUrl);
+  const allCases = JSON.parse(
+    readFileSync("evals/skill-triggers.json", "utf8"),
+  );
+  // Removing or renaming a skill is only deliberate when the pull request also stops expecting it.
+  const prCases = JSON.parse(
+    git("show", `${commit}:evals/skill-triggers.json`),
+  );
+  const known = new Set([
+    ...prSkills.map(({ name }) => name),
+    ...prCases.flatMap(({ expect }) => expect),
+  ]);
+  const cases = allCases.filter(({ expect }) =>
+    expect.every((name) => known.has(name)),
+  );
+  const skipped = allCases
+    .filter((c) => !cases.includes(c))
+    .map(({ id }) => id);
+  const tests = [
+    ...templates.map(featureTest),
+    ...cases.map((c) => loadingTest(c, newApp)),
+  ];
   try {
     await registerSkills(prSkills);
   } catch (error) {
@@ -521,32 +733,25 @@ async function evaluate(commit) {
     throw error;
   }
   let mainRegistered;
-  const mainEval = async (template) => {
-    mainRegistered ??= registerSkills(mainSkills);
-    await mainRegistered;
-    return findOrCreateEval(template, mainSkills, saved);
-  };
+  const registerMain = () => (mainRegistered ??= registerSkills(mainSkills));
   const results = await Promise.all(
-    templates.map(async (template) => {
-      const prompt = promptOf(template);
+    tests.map(async (test) => {
       const result = await compare(
-        template,
-        () => findOrCreateEval(template, prSkills, saved),
-        () => mainEval(template),
+        test,
+        prSkills,
+        mainSkills,
+        saved,
+        registerMain,
       ).catch((error) => {
-        console.log(`${prompt}: ${error.message}`);
+        console.log(`${test.prompt}: ${error.message}`);
         return { status: "not-tested" };
       });
-      console.log(`${prompt}: ${result.status}`);
-      return {
-        prompt,
-        app: tagOf(template, "scenario"),
-        service: tagOf(template, "service"),
-        ...result,
-      };
+      console.log(`${test.prompt}: ${result.status}`);
+      const { kind, prompt, expect, avoid, app, service } = test;
+      return { kind, prompt, expect, avoid, app, service, ...result };
     }),
   );
-  await publish(render(results), { create: true });
+  await publish(render(results, skipped), { create: true });
   const count = (status) => results.filter((r) => r.status === status).length;
   if (count("worse"))
     await setStatus(
@@ -566,6 +771,28 @@ async function evaluate(commit) {
   else await setStatus("success", "No prompt got worse");
   if (count("worse") || count("not-compared") || count("not-tested"))
     process.exitCode = 1;
+  if (event) {
+    await removeMergedEvals(saved).catch((error) =>
+      console.log(`Could not remove old evals: ${error.message}`),
+    );
+  }
+}
+
+// Gauge lists every eval at once, so evals of merged pull requests are removed. Their sessions stay in Gauge.
+// A closed one can be reopened, and then needs its earlier results.
+async function removeMergedEvals(saved) {
+  const numberOf = ({ name }) => name.match(/^skill-gate\.(\d+)\./)?.[1];
+  const numbers = new Set(
+    saved.map(numberOf).filter((n) => n && Number(n) !== pullRequest.number),
+  );
+  for (const number of numbers) {
+    const { merged_at: mergedAt } = await github("GET", `/pulls/${number}`);
+    if (!mergedAt) continue;
+    for (const { id } of saved.filter((item) => numberOf(item) === number)) {
+      await gauge("DELETE", `/orgs/neon/eval-sets/${id}`);
+    }
+    console.log(`Removed the evals of #${number}`);
+  }
 }
 
 async function cancel() {

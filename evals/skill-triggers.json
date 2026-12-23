@@ -1,0 +1,222 @@
+[
+  {
+    "id": "neon.new-backend",
+    "expect": ["neon"],
+    "prompt": "I'm starting a new app and want to use Neon for the whole backend. Help me get set up."
+  },
+  {
+    "id": "neon.which-services",
+    "expect": ["neon"],
+    "prompt": "Which Neon services should I use for an app with user accounts, file uploads and an AI assistant?"
+  },
+  {
+    "id": "neon.connect-tools",
+    "expect": ["neon"],
+    "prompt": "Set up the Neon CLI and MCP server in this project."
+  },
+  {
+    "id": "neon.no-signup-database",
+    "expect": ["neon"],
+    "prompt": "Give me a Postgres database I can use right now without creating an account."
+  },
+
+  {
+    "id": "neon-postgres.slow-query",
+    "expect": ["neon-postgres"],
+    "prompt": "Our Neon database got slow after the orders table grew. Find out which queries are the problem."
+  },
+  {
+    "id": "neon-postgres.preview-branches",
+    "expect": ["neon-postgres"],
+    "prompt": "Create a separate Neon database branch for every pull request and delete it when the pull request closes."
+  },
+  {
+    "id": "neon-postgres.search",
+    "expect": ["neon-postgres"],
+    "prompt": "Add search to our products table on Neon that handles both exact keywords and similar meanings."
+  },
+  {
+    "id": "neon-postgres.transfer-bill",
+    "expect": ["neon-postgres"],
+    "prompt": "Our Neon bill jumped because of network transfer. Work out why and reduce it."
+  },
+  {
+    "id": "neon-postgres.pooling",
+    "expect": ["neon-postgres"],
+    "prompt": "We get 'too many connections' errors from our Neon database when traffic spikes. Fix it."
+  },
+
+  {
+    "id": "neon-auth.login",
+    "expect": ["neon-auth"],
+    "prompt": "Add sign-up and login to my new app. The database is on Neon."
+  },
+  {
+    "id": "neon-auth.starter-app",
+    "expect": ["neon-auth"],
+    "prompt": "Build a starter app on Neon where people create an account, sign in and see their own dashboard."
+  },
+  {
+    "id": "neon-auth.email-codes",
+    "expect": ["neon-auth"],
+    "prompt": "Let users of my Neon app sign in with a one-time code sent by email."
+  },
+  {
+    "id": "neon-auth.organizations",
+    "expect": ["neon-auth"],
+    "prompt": "Customers of my Neon app need to invite teammates to a shared workspace with admin and member roles."
+  },
+
+  {
+    "id": "neon-functions.webhook",
+    "expect": ["neon-functions"],
+    "prompt": "Receive Stripe webhooks and save the payments in my Neon database. My app is a static React site with no server."
+  },
+  {
+    "id": "neon-functions.schedule",
+    "expect": ["neon-functions"],
+    "prompt": "Every Monday morning, email each customer a summary of their orders from my Neon database."
+  },
+  {
+    "id": "neon-functions.mcp-server",
+    "expect": ["neon-functions"],
+    "prompt": "Build and deploy an MCP server that lets agents read and update tickets in my Neon database."
+  },
+  {
+    "id": "neon-functions.chat-rooms",
+    "expect": ["neon-functions"],
+    "prompt": "Host a WebSocket server on Neon that shows who is typing in a chat room."
+  },
+
+  {
+    "id": "neon-object-storage.uploads",
+    "expect": ["neon-object-storage"],
+    "prompt": "Users of my Neon app need to upload profile photos. Store the files and show them on the profile page."
+  },
+  {
+    "id": "neon-object-storage.podcast",
+    "expect": ["neon-object-storage"],
+    "prompt": "Build a podcast site on Neon where creators upload episodes and anyone can listen to them."
+  },
+  {
+    "id": "neon-object-storage.large-files",
+    "expect": ["neon-object-storage"],
+    "prompt": "Let people upload videos of several gigabytes from the browser to my Neon app and resume if the connection drops."
+  },
+  {
+    "id": "neon-object-storage.collect-documents",
+    "expect": ["neon-object-storage"],
+    "prompt": "Build a page on Neon where clients send me their documents through a private link, without creating an account."
+  },
+
+  {
+    "id": "neon-realtime.live-dashboard",
+    "expect": ["neon-realtime"],
+    "prompt": "Make the sales dashboard update by itself when new orders land in our Neon database."
+  },
+  {
+    "id": "neon-realtime.shared-list",
+    "expect": ["neon-realtime"],
+    "prompt": "Build a shared to-do list on Neon where everyone sees changes right away."
+  },
+  {
+    "id": "neon-realtime.optimistic",
+    "expect": ["neon-realtime"],
+    "prompt": "Moving a card on our Neon-backed kanban board feels slow. Show the move instantly and keep other people's boards in sync."
+  },
+  {
+    "id": "neon-realtime.replace-polling",
+    "expect": ["neon-realtime"],
+    "prompt": "Our app asks the Neon database for new rows every two seconds. Replace that with something that pushes changes."
+  },
+
+  {
+    "id": "neon-ai-gateway.summary",
+    "expect": ["neon-ai-gateway"],
+    "prompt": "Build a small new app on Neon where I paste in a meeting transcript and an LLM writes the summary."
+  },
+  {
+    "id": "neon-ai-gateway.one-key",
+    "expect": ["neon-ai-gateway"],
+    "prompt": "My Neon app calls both Claude and GPT. I want one API key for both and an easy way to switch models."
+  },
+  {
+    "id": "neon-ai-gateway.embeddings",
+    "expect": ["neon-ai-gateway"],
+    "prompt": "Generate embeddings for every article in my Neon app without signing up for another provider."
+  },
+
+  {
+    "id": "none.css",
+    "expect": [],
+    "prompt": "Center the heading on the home page and make it larger on phones."
+  },
+  {
+    "id": "none.aws-bucket",
+    "expect": [],
+    "prompt": "Write Terraform for a private AWS S3 bucket with versioning turned on."
+  },
+  {
+    "id": "none.clerk",
+    "expect": [],
+    "prompt": "Clerk sends users back to the sign-in page after they log in to our Next.js app. Explain the likely causes."
+  },
+  {
+    "id": "none.train-model",
+    "expect": [],
+    "prompt": "Write a Python script that fine-tunes a small open source language model on a CSV file."
+  },
+
+  {
+    "id": "route.auth",
+    "expect": ["neon", "neon-auth"],
+    "prompt": "Use the neon skill. I need accounts and login for a new app."
+  },
+  {
+    "id": "route.object-storage",
+    "expect": ["neon", "neon-object-storage"],
+    "prompt": "Use the neon skill. Users need to upload photos and see them in a gallery."
+  },
+  {
+    "id": "route.functions",
+    "expect": ["neon", "neon-functions"],
+    "prompt": "Use the neon skill. I need an endpoint that receives webhooks and stores them."
+  },
+  {
+    "id": "route.realtime",
+    "expect": ["neon", "neon-realtime"],
+    "prompt": "Use the neon skill. The order list should update for everyone when a row changes."
+  },
+  {
+    "id": "route.ai-gateway",
+    "expect": ["neon", "neon-ai-gateway"],
+    "prompt": "Use the neon skill. I want to call Claude from my app to classify support tickets."
+  },
+  {
+    "id": "route.postgres",
+    "expect": ["neon", "neon-postgres"],
+    "prompt": "Use the neon skill. I have a DATABASE_URL and need to add a table and an index without downtime."
+  },
+  {
+    "id": "route.auth-and-files",
+    "expect": ["neon", "neon-auth", "neon-object-storage"],
+    "prompt": "Use the neon skill. Build a new app where people sign in and upload PDF files that only they can open."
+  },
+  {
+    "id": "route.functions-and-ai",
+    "expect": ["neon", "neon-functions", "neon-ai-gateway"],
+    "prompt": "Use the neon skill. Build and deploy a new API that takes a question and streams back an answer from Claude."
+  },
+  {
+    "id": "route.typing-indicator",
+    "expect": ["neon", "neon-functions"],
+    "avoid": ["neon-realtime"],
+    "prompt": "Use the neon skill. Show who is typing in a chat room. Nothing about it is saved in the database."
+  },
+  {
+    "id": "route.keep-clerk",
+    "expect": ["neon"],
+    "avoid": ["neon-auth"],
+    "prompt": "Use the neon skill. My app already signs people in with Clerk and that works. Add a Neon database for their notes."
+  }
+]

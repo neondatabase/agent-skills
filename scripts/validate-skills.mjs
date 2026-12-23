@@ -32,6 +32,27 @@ async function checkBodySize(skillDir) {
   return true;
 }
 
+async function checkTriggerCases(skillDirs) {
+  const file = "evals/skill-triggers.json";
+  const cases = JSON.parse(await fs.readFile(path.join(repoRoot, file), "utf8"));
+  const names = new Set(skillDirs.map((dir) => path.basename(dir)));
+  const ids = new Set();
+  const problems = [];
+  for (const { id, prompt, expect, avoid = [] } of cases) {
+    if (!id || !prompt || !Array.isArray(expect) || !Array.isArray(avoid)) {
+      problems.push(`${id ?? "a case"} needs an id, a prompt, and an expect list`);
+      continue;
+    }
+    if (ids.has(id)) problems.push(`${id} is used twice`);
+    ids.add(id);
+    for (const name of [...expect, ...avoid]) {
+      if (!names.has(name)) problems.push(`${id} names ${name}, which is not in skills/`);
+    }
+  }
+  for (const problem of problems) console.error(`${file}: ${problem}.`);
+  return problems.length === 0;
+}
+
 async function main() {
   let entries;
   try {
@@ -62,6 +83,9 @@ async function main() {
   }
   if (sizeOnly) {
     return;
+  }
+  if (!(await checkTriggerCases(skillDirs))) {
+    process.exit(1);
   }
 
   for (const skillDir of skillDirs) {
