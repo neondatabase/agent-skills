@@ -142,6 +142,27 @@ function extractNpmPackageName(rawUrl) {
   return null;
 }
 
+/**
+ * Extracts the PyPI project name from pypi.org/project/<name>[/<version>] URLs,
+ * normalized as PEP 503 describes, so package existence can be checked through
+ * the JSON API (or a fallback index) instead of the web frontend.
+ */
+function extractPypiPackageName(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  const host = parsed.hostname.toLowerCase();
+  const segments = parsed.pathname.split("/").filter(Boolean);
+
+  if ((host === "pypi.org" || host === "www.pypi.org") && segments[0] === "project" && segments[1]) {
+    return segments[1].toLowerCase().replace(/[-_.]+/g, "-");
+  }
+  return null;
+}
+
 async function walkMarkdown(dir) {
   const files = [];
   for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
@@ -252,10 +273,26 @@ async function checkNpmPackage(originalUrl, pkgName) {
   return { url: originalUrl, ...fallback };
 }
 
+async function checkPypiPackage(originalUrl, pkgName) {
+  const encoded = encodeURIComponent(pkgName);
+  const pypiResult = await checkSingleEndpoint(`https://pypi.org/pypi/${encoded}/json`, "GET");
+  if (!pypiResult.networkError) {
+    return { url: originalUrl, ...pypiResult };
+  }
+  // Fall back to deps.dev's package metadata API when direct pypi.org egress
+  // is blocked on restricted CI runners.
+  const fallback = await checkSingleEndpoint(`https://api.deps.dev/v3/systems/pypi/packages/${encoded}`, "GET");
+  return { url: originalUrl, ...fallback };
+}
+
 async function checkUrl(url) {
   const npmPkg = extractNpmPackageName(url);
   if (npmPkg) {
     return checkNpmPackage(url, npmPkg);
+  }
+  const pypiPkg = extractPypiPackageName(url);
+  if (pypiPkg) {
+    return checkPypiPackage(url, pypiPkg);
   }
   const result = await checkSingleEndpoint(url, "HEAD");
   return { url, ...result };

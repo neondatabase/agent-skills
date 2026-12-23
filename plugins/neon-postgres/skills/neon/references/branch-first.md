@@ -11,7 +11,7 @@ If env vars are injected at runtime instead of written to disk — or you simply
 - `neon-env run -- <your dev command>` (from `@neon/env`) injects the branch's vars at runtime.
 - `neon-env export` prints dotenv or `--format json`.
 - `fetchEnv` from `@neon/env` is the programmatic version.
-- `neon dev` injects the same vars into the local Functions dev server.
+- `neon dev` injects the same vars into the local Functions dev server, for Node functions. It skips Python functions, which run locally with uvicorn (the `neon-functions` skill's `references/python.md`).
 
 When an agent should not write a local `.env`, instruct it (for example in your `AGENTS.md`) to run `neon checkout <branch> --no-env-pull` and rely on runtime injection.
 
