@@ -190,34 +190,65 @@ function skillsAt(commit, sources) {
     source,
     trees: skillTrees(source),
   }));
-  return [...skillTrees(commit)].map(([name, tree]) => {
+  const skills = [...skillTrees(commit)].map(([name, tree]) => {
     const found = candidates.find(({ trees }) => trees.get(name) === tree);
-    const text = git("show", `${commit}:skills/${name}/SKILL.md`);
+    const [, , ...body] = git(
+      "show",
+      `${commit}:skills/${name}/SKILL.md`,
+    ).split(/^---$/m);
     return {
       name,
       label: `tree-${tree.slice(0, 12)}`,
       reference: found
         ? `${FORK}/skills/${name}#${found.source}`
         : `neondatabase/agent-skills/skills/${name}#${commit}`,
-      lines: text
+      lines: body
+        .join("---")
         .split("\n")
         .map((line) => line.trim())
         .filter((line) => line.length > 60),
     };
   });
+  // The skills repeat some sentences, so only lines that no other skill has show which one was read.
+  return skills.map((skill) => ({
+    ...skill,
+    lines: skill.lines.filter(
+      (line) =>
+        !skills.some((other) => other !== skill && other.lines.includes(line)),
+    ),
+  }));
 }
 
 // The name covers the skills and the whole test, so a result is only reused for the same test.
 // Pull requests never share evals: two jobs measuring main at once could reach different verdicts.
 function evalFor(test, skills) {
+  const {
+    promptText,
+    criteria,
+    journey,
+    agents,
+    profileId,
+    repoUrl,
+    repoRef,
+    lifecycle,
+    wallClockS,
+  } = test.body;
   const body = {
-    ...test.body,
+    promptText,
+    criteria,
     tags: ["skill-gate"],
+    journey,
+    agents,
+    profileId,
+    repoUrl,
+    repoRef,
     skillRefs: skills.map(({ name, label }) => `${name}@${label}`),
     mcpRefs: [],
     connectionIds: [],
     sampleCount: 1,
     cadence: "NONE",
+    lifecycle,
+    wallClockS,
   };
   const hash = createHash("sha256")
     .update(JSON.stringify(body))
@@ -338,7 +369,7 @@ async function openedSkills(runId, skills) {
     ({ name, lines }) =>
       called.includes(name) ||
       new RegExp(`(?<![a-z-])${name}/SKILL\\.md`).test(requested) ||
-      lines.filter(has).length >= 3,
+      lines.filter(has).length >= 5,
   );
   return new Set(opened.map(({ name }) => name));
 }
