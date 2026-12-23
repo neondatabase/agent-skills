@@ -1,7 +1,5 @@
 # Lakebase Postgres Branching
 
-**Outcome:** a created Neon branch — or a clear, actionable next step if creation cannot proceed. Choose the correct branch type, then execute branch creation with the CLI (or MCP where the CLI isn't usable).
-
 - **Normal branch** for realistic migration and query testing with real data.
 - **Schema-only branch (Beta)** for sensitive data workflows where structure is needed without copying rows.
 
@@ -17,28 +15,10 @@ If the request is ambiguous, ask one clarifying question:
 
 ## Tool Selection: CLI or MCP
 
-Support both the Neon CLI and the Neon MCP server, but **default to the CLI**. Use MCP only when the CLI is unavailable or blocked in your environment, cannot be authenticated, or the user explicitly asks for MCP.
+Prefer the [Neon CLI](https://neon.com/docs/cli/quickstart.md).
 
-- CLI link: https://neon.com/docs/cli/quickstart.md
-- MCP link: https://neon.com/docs/ai/neon-mcp-server.md
-
-### Selection order
-
-1. Check the CLI first:
-   - Run `neon --version` to confirm the CLI is installed.
-   - Run `neon projects list` to confirm auth/context.
-2. If the CLI is missing, direct installation via quickstart.
-3. If the CLI is installed but not authenticated, guide the user through `neon auth` (or API key auth), then continue.
-4. Switch to MCP when the CLI cannot be used — no CLI access in the environment, execution blocked, or authentication not possible — or when the user explicitly asks for MCP. Confirm Neon MCP tools are available and authenticated (for example, listing projects works), then follow the MCP branch flow below.
-5. If neither path is successful, use the Neon REST API:
-   - https://neon.com/docs/guides/branching-neon-api.md
-
-### MCP branch flow
-
-1. Choose normal vs schema-only based on data sensitivity and migration-testing goals.
-2. Use branch tools (for example, `create_branch`) to create the branch.
-3. Validate with read tools (for example, `describe_branch`).
-4. For migration workflows, prefer branch-based migration flows before applying to main.
+- **Normal:** If the user requests MCP or the CLI is unavailable, use [MCP](https://neon.com/docs/ai/neon-mcp-server.md) `create_branch`. If neither is available, use the [branch API](https://neon.com/docs/guides/branching-neon-api.md).
+- **Schema-only:** MCP `create_branch` includes the parent's rows. If the CLI is unavailable, use the Console or the [schema-only API](https://neon.com/docs/guides/branching-schema-only.md).
 
 ## Create a Normal Branch (Preferred for Real-Data Migration Testing)
 
@@ -49,18 +29,17 @@ Link: https://neon.com/docs/introduction/branching.md
 
 ### Steps
 
-1. Settle the tool path first (see [Selection order](#selection-order)): verify the CLI with `neon --version`, and fall back to MCP only if the CLI isn't usable.
-2. Ensure project context is set (`neon set-context --project-id <your-project-id>`) or include `--project-id` on commands.
-3. Create the branch:
+1. Ensure project context is set (`neon set-context --project-id <your-project-id>`) or include `--project-id` on commands.
+2. Create the branch:
 
    ```bash
    neon branches create \
      --name <branch-name> \
      --parent <parent-branch-id-or-name> \
-     --expires-at 2026-12-15T18:02:16Z
+     --expires-at <future-rfc3339-within-30-days>
    ```
 
-4. Optionally fetch a connection string for the new branch:
+3. Optionally fetch a connection string for the new branch:
 
    ```bash
    neon connection-string <branch-name>
@@ -74,27 +53,14 @@ Link: https://neon.com/docs/guides/branching-schema-only.md
 
 ### Steps
 
-1. Settle the tool path first (see [Selection order](#selection-order)): verify the CLI with `neon --version`, and fall back to MCP only if the CLI isn't usable.
-2. Create the schema-only branch:
-
-   ```bash
-   neon branches create \
-     --name <schema-only-branch-name> \
-     --parent <parent-branch-id-or-name> \
-     --schema-only \
-     --expires-at 2026-12-15T18:02:16Z
-   ```
-
-   If multiple projects exist, include `--project-id`:
-
-   ```bash
-   neon branches create \
-     --name <schema-only-branch-name> \
-     --parent <parent-branch-id-or-name> \
-     --schema-only \
-     --project-id <your-project-id> \
-     --expires-at 2026-12-15T18:02:16Z
-   ```
+```bash
+neon branches create \
+  --name <schema-only-branch-name> \
+  --parent <parent-branch-id-or-name> \
+  --schema-only \
+  --project-id <your-project-id> \
+  --expires-at <future-rfc3339-within-30-days>
+```
 
 ### Beta Support Guidance (Mandatory)
 
@@ -113,8 +79,7 @@ Link: https://neon.com/docs/guides/reset-from-parent.md
 
 ### What it does
 
-- Fully replaces the child branch schema and data with the parent's latest state.
-- Does not merge; local changes on the child branch are lost.
+- Replaces the child's databases, Managed Better Auth state and Object Storage with the parent's latest state.
 - Keeps the same connection details, but active connections are briefly interrupted during reset.
 
 ### When to recommend it
@@ -126,7 +91,6 @@ Link: https://neon.com/docs/guides/reset-from-parent.md
 ### Hard constraints and blockers
 
 - Only child branches can be reset (root branches and schema-only root branches cannot be reset from parent).
-- If the target branch has children, reset is blocked until those child branches are removed.
 - After a parent branch is restored from snapshot, reset-from-parent may be unavailable for up to 24 hours.
 - Reset-from-parent always uses the current parent state; use Instant restore for point-in-time recovery needs.
 
@@ -142,7 +106,7 @@ If project context is not already set, include the project ID:
 neon branches reset <id|name> --parent --preserve-under-name <backup-branch-name> --project-id <project-id>
 ```
 
-`--preserve-under-name` keeps the pre-reset state as a backup branch for rollback, but adds one extra branch to clean up later.
+`--preserve-under-name` saves the pre-reset state on a backup branch. If the target has children, the CLI requires this flag and the API requires `preserve_under_name`. Both move the children to the backup. The Console requires deleting the children first.
 
 Optional context setup to avoid repeating `--project-id`:
 
@@ -237,9 +201,8 @@ Common CI/CD use cases for Neon branches:
 
 1. Recommend a normal branch and explain why.
 2. Share docs link: https://neon.com/docs/introduction/branching
-3. Check the tool path first (CLI with `neon --version`; MCP only if the CLI isn't usable).
-4. Provide commands:
-   - `neon branches create --name migration-test --parent main --expires-at 2026-12-15T18:02:16Z`
+3. Provide commands:
+   - `neon branches create --name migration-test --parent main --expires-at <future-rfc3339-within-30-days>`
    - `neon connection-string migration-test`
 
 ### Example 2: Sensitive data development workflow
@@ -250,10 +213,9 @@ Common CI/CD use cases for Neon branches:
 
 1. Recommend schema-only branch and explain why.
 2. Share docs link: https://neon.com/docs/guides/branching-schema-only
-3. Check the tool path first (CLI with `neon --version`; MCP only if the CLI isn't usable).
-4. Provide command:
-   - `neon branches create --name compliance-dev --parent main --schema-only --project-id <your-project-id> --expires-at 2026-12-15T18:02:16Z`
-5. Mention Beta support path:
+3. Provide command:
+   - `neon branches create --name compliance-dev --parent main --schema-only --project-id <your-project-id> --expires-at <future-rfc3339-within-30-days>`
+4. Mention Beta support path:
    - https://console.neon.tech/app/projects?modal=feedback
    - https://neon.com/discord
 
