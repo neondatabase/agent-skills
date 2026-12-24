@@ -50,11 +50,11 @@ The same pre-commit hook runs `npm run sync:versions` and stages the rewritten m
 
 ## Keep downstream marketplaces in sync
 
-The Neon skills are also published as plugins in external marketplaces that **vendor their own copies** of the skill files. Changes here do **not** propagate automatically. Whenever you add or change a skill, open a PR in each downstream marketplace to mirror the change:
+The Neon skills are also published as plugins in external marketplaces that **vendor their own copies** of the skill files. Changes here do **not** propagate automatically. Whenever you add or change a skill, update each downstream marketplace to mirror the change:
 
 | Marketplace | Repo | Neon plugin / skill path | Our fork |
 | --- | --- | --- | --- |
-| OpenAI | [`openai/plugins`](https://github.com/openai/plugins) | `plugins/neon-postgres/` | `andrelandgraf/plugins` |
+| OpenAI | [OpenAI plugin portal](https://platform.openai.com/plugins) | `neon-postgres` | — |
 | Grok (xAI) | [`xai-org/plugin-marketplace`](https://github.com/xai-org/plugin-marketplace) | `external_plugins/neon/` | `andrelandgraf/plugin-marketplace` |
 | JetBrains | [`JetBrains/skills`](https://github.com/JetBrains/skills) | Top-level skill dirs (e.g. `neon/`, `neon-postgres/`) | — |
 
