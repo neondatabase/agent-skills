@@ -103,11 +103,9 @@ Use a **direct (non-pooled)** connection string when you run the migration, not 
 
 ## Egress Optimization
 
-Use this when a user reports high database bills, unexpected network transfer, egress spikes, query overfetching, or wants a cost-efficiency review of database query patterns.
+For a [network transfer spike](https://neon.com/docs/introduction/network-transfer.md), identify the source first. Postgres, Neon Functions, and Object Storage share the project's public transfer allowance.
 
-Before editing code, read [Egress optimization](references/egress-optimization.md). Audit all five patterns: unused columns, missing pagination, repeated static reads, application-side aggregation, and JOIN duplication. Do not stop after fixing `SELECT *`.
-
-Work in four steps: diagnose which queries transfer the most data, analyze the code behind them, fix the anti-patterns, then verify that behavior is preserved and transfer drops.
+For query traffic, read [Egress optimization](references/egress-optimization.md). Audit all five patterns: unused columns, missing pagination, repeated static reads, application-side aggregation, and JOIN duplication. Do not stop after fixing `SELECT *`.
 
 ## Free Plan Limits
 
@@ -119,7 +117,7 @@ To restore service before the monthly reset and stay on Free, upgrade the organi
 
 Without a plan change, CU-hours and network transfer reset at the start of the next monthly billing period. A temporary limit increase from the Neon team takes time to process and rarely lands before the reset; the plan change is faster.
 
-If network transfer ran out, fix the queries behind it first (see [Egress Optimization](#egress-optimization)), or the project hits the limit again.
+If network transfer ran out, [diagnose the source](#egress-optimization) before the next reset.
 
 ## Troubleshooting and Neon-Specific Performance
 
@@ -207,11 +205,13 @@ Use MCP `list_slow_queries` instead of `inspect_database` when the user specific
 
 ### Postgres logs
 
-On projects with Postgres telemetry enabled, Postgres and PgBouncer logs are branch logs. `neon logs query --source pg_endpoint` returns both; with `neon logs loki`, select one with `{entity_type="pg_endpoint"} | log_source="postgres"` or `log_source="pgbouncer"`. An empty `pg_endpoint` result does not mean there were no errors, and with telemetry off it is always empty. Turn telemetry on under the project's Settings > Postgres, or set `settings.postgres_telemetry_enabled` in a project update. Turning it on or off restarts all of the project's computes, so ask first. Flags, MCP tools, and the Loki API are in the parent `neon` skill's [logs reference](https://neon.com/docs/ai/skills/neon/references/logs-loki.md). The Scale plan exports Postgres logs through the [Datadog](https://neon.com/docs/guides/datadog.md), [Grafana Cloud](https://neon.com/docs/guides/grafana-cloud.md), and [OpenTelemetry](https://neon.com/docs/guides/opentelemetry.md) integrations.
+On projects with Postgres telemetry enabled, Postgres and PgBouncer logs are branch logs. `neon logs query --source pg_endpoint` returns both; with `neon logs loki`, select one with `{entity_type="pg_endpoint"} | log_source="postgres"` or `log_source="pgbouncer"`. An empty `pg_endpoint` result does not mean there were no errors, and with telemetry off it is always empty. Turn telemetry on under the project's Settings > Postgres, or set `settings.postgres_telemetry_enabled` in a project update. Turning it on or off restarts all of the project's computes, so ask first. Flags, MCP tools, and the Loki API are in the parent `neon` skill's [logs reference](https://neon.com/docs/ai/skills/neon/references/logs-loki.md).
 
 To count records by severity, run `neon logs loki 'sum by (severity_text) (count_over_time({entity_type="pg_endpoint"} | log_source="postgres"[1m]))'`; the logs reference covers sizing the interval and reading the result.
 
-By default Postgres logs warnings and errors (without the SQL statement), connections, disconnections, checkpoints, autovacuum runs over 1 second, and temp files of 1 GB or more. Slow queries are logged only after `log_min_duration_statement` is set in the compute's `pg_settings` through the endpoint API. Those lines include literal values, so ask first ([what's logged](https://neon.com/docs/reference/metrics-logs.md#postgres-logs)). Query Postgres and PgBouncer metrics with PromQL through the API, using the branch ID rather than its name: `neon api /projects/<project-id>/branches/<branch-id>/prometheus/api/v1/query_range --api-host https://console.neon.tech/telemetry/v1 -Q query=<promql> -Q start=<rfc3339> -Q end=<rfc3339> -Q step=<seconds>`. The same base's `label/__name__/values` lists the metric names.
+`pg_endpoint` includes only [selected Postgres messages](https://neon.com/docs/introduction/postgres-logs.md). For connection and duration logs, use a [server log export](https://neon.com/docs/reference/metrics-logs.md#postgres-logs) on Scale. Slow-query logging is off by default. Ask before setting `log_min_duration_statement` because logged SQL can include literal values.
+
+Query Postgres and PgBouncer metrics with PromQL through the API, using the branch ID rather than its name: `neon api /projects/<project-id>/branches/<branch-id>/prometheus/api/v1/query_range --api-host https://console.neon.tech/telemetry/v1 -Q query=<promql> -Q start=<rfc3339> -Q end=<rfc3339> -Q step=<seconds>`. The same base's `label/__name__/values` lists the metric names.
 
 ## Computes
 
