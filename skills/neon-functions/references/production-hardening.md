@@ -2,7 +2,8 @@
 
 A Function has a public HTTPS URL. Authenticate the caller, then pick extra
 protection from who actually calls it. This file is the production path; JWT
-and trigger parsers stay in [SKILL.md](../SKILL.md) and
+and trigger parsers stay in [SKILL.md](../SKILL.md), the runtime guides
+([node.md](node.md), [python.md](python.md)), and
 [function-triggers.md](function-triggers.md).
 
 https://neon.com/docs/compute/functions/authentication.md

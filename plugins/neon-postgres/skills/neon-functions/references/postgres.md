@@ -27,4 +27,4 @@ node-postgres emits idle-client failures as `error` on the pool. With no listene
 
 Keep `max` small (e.g. `5`): each isolate keeps its own pool, so total connections to Postgres scale with the number of live isolates. You don't need to close the pool on shutdown — when the runtime evicts an isolate it sends `SIGINT`/`SIGTERM`, and Neon's pooler reclaims those connections for you, so an explicit drain handler is redundant.
 
-> Reading `process.env.DATABASE_URL` directly works everywhere. The function in [Setup](../SKILL.md#setup) instead uses `@neon/env`'s `parseEnv(config)` to read the same value in a typed, validated way — either is fine.
+> Reading `process.env.DATABASE_URL` directly works everywhere. The function in [Write the handler](node.md#write-the-handler) instead uses `@neon/env`'s `parseEnv(config)` to read the same value in a typed, validated way — either is fine.

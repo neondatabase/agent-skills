@@ -36,7 +36,7 @@ Neon bundles several backend primitives for building apps and agents that all br
 - **Lakebase Postgres** — Postgres that scales and branches with your app, built on the lakebase architecture: OLTP directly on cloud object storage, with storage decoupled from compute.
 - **Auth** — Managed Better Auth with users and sessions stored in Postgres.
 - **Object Storage** — S3-compatible object storage that branches with your projects.
-- **Functions** — Run Node.js APIs, webhooks, streaming agents, and WebSocket servers on your branch. Function Triggers invoke a handler on a schedule or when an object is created.
+- **Functions** — Run Node.js or Python APIs, webhooks, streaming agents, and WebSocket servers on your branch. Function Triggers invoke a handler on a schedule or when an object is created.
 - **AI Gateway** — One API for frontier and open-source models, supporting the chat completions API and the responses API, powered by Databricks Unity AI Gateway.
 - **Realtime** (beta) — Makes any SQL query live. Subscribe in realtime to Lakebase Postgres and build reactive apps and agents with type-safe live queries and optimistic mutations.
 - **Data API** — Optional PostgREST-compatible HTTP interface. Use it only when the app already uses PostgREST or a Supabase database client, or is migrating that client. New apps query Postgres from Functions or existing handlers. There is no `neon-data-api` skill; configuration is `dataApi` in `neon.ts` (see [Type-safe config](references/neon-ts.md#type-safe-config-invalid-setups-dont-compile) when you have chosen it).
@@ -47,7 +47,7 @@ Object Storage, Functions, AI Gateway, and Realtime are currently available on p
 
 ## Architecture: How to Use Neon
 
-**New backend on Neon.** For a JavaScript or TypeScript API, start with [Neon Functions](https://neon.com/docs/compute/functions/overview.md). A single Hono app can serve CRUD routes for a browser, mobile app, and other clients. Query Lakebase Postgres in the handler and keep third-party API keys there.
+**New backend on Neon.** For a JavaScript, TypeScript, or Python API, start with [Neon Functions](https://neon.com/docs/compute/functions/overview.md). A single Hono app (or a FastAPI app in Python) can serve CRUD routes for a browser, mobile app, and other clients. Query Lakebase Postgres in the handler and keep third-party API keys there.
 
 **Full-stack app.** Keep the app's framework and hosting. Reuse its server routes for database access. Add a Function for a shared API or a separate job such as processing uploads. For a new full-stack web app with no framework or host chosen, prefer Next.js on Vercel.
 
@@ -85,7 +85,7 @@ New projects are created in AWS regions. Prefer pooled `DATABASE_URL` for applic
 | Existing Better Auth, Clerk, Supabase Auth, or another working IdP | Keep it. `neon-auth` only if they ask to migrate |
 | User asked to migrate from Supabase Auth | `neon-auth` (Managed Better Auth; keep `SupabaseAuthAdapter()` call shapes) |
 | Files, uploads, blobs (no existing object store) | Object Storage |
-| New Node.js backend, webhooks, cron, upload processing, custom WebSocket or SSE push, long-running agents | `neon-functions` |
+| New Node.js or Python backend, webhooks, cron, upload processing, custom WebSocket or SSE push, long-running agents | `neon-functions` |
 | MCP server | `neon-functions`, unless the user asks to deploy it elsewhere |
 | Live queries for realtime, reactive apps and agents; optimistic mutations | `neon-realtime` (`preview.realtime` in `neon.ts`) |
 | LLM calls | AI Gateway |
