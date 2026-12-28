@@ -77,9 +77,9 @@ None of these carries a version, so `sync-versions.mjs` neither reads nor writes
 
 ## Downstream Marketplaces — Keep in Sync
 
-This repo (`skills/`) is the source of truth. The Neon skills are also published as plugins in external marketplaces that **vendor their own copies** of the skill files, so changes here do **not** propagate automatically. Whenever you add or change a skill, open a PR in each downstream marketplace to mirror it:
+This repo (`skills/`) is the source of truth. The Neon skills are also published as plugins in external marketplaces that **vendor their own copies** of the skill files, so changes here do **not** propagate automatically. Whenever you add or change a skill, update each downstream marketplace to mirror it:
 
-- **OpenAI** — [`openai/plugins`](https://github.com/openai/plugins), Neon plugin at `plugins/neon-postgres/` (fork: `andrelandgraf/plugins`)
+- **OpenAI** — update the Neon plugin in the [OpenAI plugin portal](https://platform.openai.com/plugins)
 - **Grok (xAI)** — [`xai-org/plugin-marketplace`](https://github.com/xai-org/plugin-marketplace), Neon plugin at `external_plugins/neon/` (fork: `andrelandgraf/plugin-marketplace`)
 - **JetBrains** — [`JetBrains/skills`](https://github.com/JetBrains/skills), top-level skill dirs (e.g. `neon/`, `neon-postgres/`); keep `metadata.source` pointing back here
 
