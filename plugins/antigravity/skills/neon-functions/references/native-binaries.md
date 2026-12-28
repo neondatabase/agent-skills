@@ -6,7 +6,7 @@ The default deploy bundles `source` into a single `index.mjs` with esbuild. A co
 | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
 | An npm package backed by a Node-API addon (`sharp`, most `@napi-rs/*` packages)             | [`externalPackages`](#externalpackages-npm-packages-with-a-node-addon) |
 | A file your own build step produces: a `.node` addon, a `.so`, a `.wasm`, model weights    | [`bundler: "none"`](#bundler-none-ship-a-prebuilt-directory) or a [custom `bundler`](#custom-bundler-return-the-file-map) |
-| A standalone executable you spawn (`ffmpeg`, a Go or Rust CLI)                              | A custom `bundler` or `"none"`, plus [a copy to `/run` at startup](#standalone-executables) |
+| A standalone executable you spawn (`ffmpeg`, a Go or Rust CLI)                              | [Mark it executable and deploy a prebuilt directory](#standalone-executables) |
 
 The examples use top-level `functions`, which needs `neon` CLI 4.20 or newer and `@neon/config` 1.6 or newer.
 
@@ -14,9 +14,8 @@ The examples use top-level `functions`, which needs `neon` CLI 4.20 or newer and
 
 - **linux, arm64, glibc**, Node.js 24. A binary built for macOS or x64 cannot load there.
 - The archive is extracted to `/opt/function`, a read-only filesystem. `import.meta.url` in the root `index.mjs` points there, so `new URL("./bin/tool", import.meta.url)` resolves to `/opt/function/bin/tool`.
-- **Every file arrives with mode `644`.** Unix permission bits in the zip are dropped on extraction, and `chmod` in place fails with `EROFS`. A `.node` or `.so` loads fine (it is `dlopen`ed, not executed). Spawning a file from `/opt/function` fails with `EACCES`.
-- `/tmp` is writable and mounted `noexec`: a copied binary still fails with `EACCES` after `chmod 755`.
-- `/run` is a writable tmpfs that allows exec (about 990 MiB, backed by the function's 2048 MiB of memory).
+- **Run executables directly from `/opt/function`.** Set the execute bit before upload. You cannot `chmod` the read-only copy at runtime. A `.node` or `.so` loads without the execute bit.
+- `/tmp` and `/run` are mounted `noexec`. Use scratch space for data, not for copying or extracting programs: even `chmod 755` there won't prevent `EACCES`.
 
 The filesystem layout is observed behavior, not documented by Neon. Re-check it if spawning starts failing.
 
@@ -119,9 +118,7 @@ export default defineConfig({
         });
         return {
           "index.mjs": out.outputFiles[0].contents,
-          "bin/ffmpeg": new Uint8Array(
-            await readFile(new URL("./vendor/linux-arm64/ffmpeg", import.meta.url)),
-          ),
+          "codec.wasm": await readFile(new URL("./vendor/codec.wasm", import.meta.url)),
         };
       },
     },
@@ -137,41 +134,47 @@ Cons: no architecture check; `externalPackages` cannot be combined with it, so a
 
 ## Standalone executables
 
-Ship the executable with a custom `bundler` or `bundler: "none"`, then copy it to `/run` and mark it executable once per isolate:
+Put a Linux ARM64 executable in the [prebuilt directory](#bundler-none-ship-a-prebuilt-directory) alongside your handler. Use a static build or ship any missing shared libraries and point the child process's `LD_LIBRARY_PATH` at their directory.
 
-```typescript
-// src/transcode.ts
+```js
+// dist/fn/index.mjs
 import { execFile } from "node:child_process";
-import { chmod, copyFile, mkdir } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
+const ffmpeg = process.env.FFMPEG_PATH || fileURLToPath(new URL("./bin/ffmpeg", import.meta.url));
 
-let ffmpeg: Promise<string> | undefined;
-function ffmpegPath(): Promise<string> {
-  if (process.env.FFMPEG_PATH) return Promise.resolve(process.env.FFMPEG_PATH);
-  ffmpeg ??= (async () => {
-    await mkdir("/run/bin", { recursive: true });
-    await copyFile(new URL("./bin/ffmpeg", import.meta.url), "/run/bin/ffmpeg");
-    await chmod("/run/bin/ffmpeg", 0o755);
-    return "/run/bin/ffmpeg";
-  })();
-  return ffmpeg;
-}
-
-export default async function handler(): Promise<Response> {
-  const { stdout } = await run(await ffmpegPath(), ["-version"]);
+export default async function handler() {
+  const { stdout } = await run(ffmpeg, ["-version"]);
   return new Response(stdout);
 }
 ```
 
-`neon dev` runs this code on your machine, where `/run` may not exist and a linux-arm64 binary cannot execute. Point it at a host install from the shell, and leave `FFMPEG_PATH` out of the function's deployed `env`:
+Use `neon` or `neonctl` **9.22.4 or later** (`@neon/config-runtime` **1.17.3 or later** if called directly). After building, set the execute bit and choose one deploy path:
+
+```bash
+chmod +x dist/fn/bin/ffmpeg
+neon functions deploy api --src dist/fn --no-bundle  # just this function
+# OR, with source: "./dist/fn" and bundler: "none" in neon.ts as above:
+neon deploy --env .env.local
+```
+
+Both paths store executable files as `0755` and other files as `0644`. A custom bundler that returns only bytes loses the execute bit. Alternatively, upload a ZIP through the Functions API with `index.mjs` at the root and Unix file modes (`0755` for `bin/ffmpeg`, `0644` for data). **Deploy the code again** to fix an existing upload. Changing configuration alone won't change file permissions.
+
+`neon dev` runs on your host and doesn't preserve the deployed modes. Use a local build and leave `FFMPEG_PATH` out of the deployed `env`:
 
 ```bash
 FFMPEG_PATH="$(command -v ffmpeg)" neon dev
 ```
 
-The binary must be statically linked, or its shared libraries must exist in the runtime image. The copy costs memory: `/run` is RAM-backed and counts against the function's 2048 MiB.
+### Playwright with bundled Chromium
+
+For **fixed, trusted HTML only**, the following setup rendered a page offline with `playwright-core` 1.65.2 on Node.js 24 with 2048 MiB of memory:
+
+- Expand the Sparticuz Chromium 158.0.1 ARM64 pack **at build time**, not at startup. Ship `browser/chromium` (executable), `browser/lib/` from `al2023`, SwiftShader libraries, fonts and `fonts.conf` under `browser/`, plus `node_modules/playwright-core` and the root `index.mjs`.
+- Set `executablePath` to `/opt/function/browser/chromium`. Launch headless with `--disable-gpu` and `--disable-dev-shm-usage`. Set `LD_LIBRARY_PATH=/opt/function/browser/lib:/opt/function/browser` and `FONTCONFIG_FILE=/opt/function/browser/fonts.conf` in the browser environment. Point `fonts.conf` at `/opt/function/browser/fonts`.
+- Use a fresh temporary directory for `HOME` and `TMPDIR`. Close the browser and remove the directory in `finally`. Don't use this setup to browse arbitrary URLs or render untrusted markup.
 
 ## Size limits
 

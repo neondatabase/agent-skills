@@ -123,7 +123,7 @@ When `neon checkout` _creates_ a new branch and a `neon.ts` is present, it appli
 
 ### Native binaries and custom builds
 
-The default deploy bundles `source` into one `index.mjs`, which cannot hold a compiled binary (`sharp` and other Node addons, `.node`, `.so`, `.wasm`, or an executable you spawn). **Before you ship one, read [references/native-binaries.md](references/native-binaries.md)**: it has `externalPackages`, `bundler: "none"`, a custom `bundler`, and why executables must be copied to `/run`.
+The default deploy bundles `source` into one `index.mjs`, which cannot hold a compiled binary (`sharp` and other Node addons, `.node`, `.so`, `.wasm`, or an executable you spawn). **Before you ship one, read [references/native-binaries.md](references/native-binaries.md)**: it covers `externalPackages`, `bundler: "none"`, custom bundlers, and how to run a bundled executable directly from `/opt/function`.
 
 ## Neon Infrastructure as Code (`neon.ts`)
 
