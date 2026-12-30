@@ -60,7 +60,7 @@ neon init --agent cursor \
   --region-id aws-us-east-2 -y
 ```
 
-`--services` declares services in `neon.ts`; `neon init --help` lists the values. Pass `postgres` alone for the bare starter policy. It does not deploy or wire the app. Use `data-api` only for PostgREST / Supabase database-client compatibility.
+`--services` declares services in `neon.ts`; `neon init --help` lists the values. Pass `postgres` alone for the bare starter policy. `init` does not deploy or wire the app. Use `data-api` only for PostgREST / Supabase database-client compatibility.
 
 With `-y`, `init` installs the Neon plugin globally where the agent supports it (its MCP server signs in with OAuth). Other agents get skills and the MCP server globally, with an API key when the CLI credential can mint one, OAuth otherwise. `--mcp-auth` and `--mcp-config-location` change the MCP setup; see `neon init --help`. Omit `--mcp-auth` unless the user asks for a method.
 
