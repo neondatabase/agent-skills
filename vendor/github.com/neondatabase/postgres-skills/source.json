@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/neondatabase/postgres-skills",
-  "commit": "54e8f8d8b2c074acd85c587f865a9b6f41a8db36",
+  "commit": "63c9c429b5363ab9328bf881b37012fa6ca833b1",
   "path": "skills/postgres-best-practices",
-  "sha256": "05ce8d9b49a90d09fcbcd919b6e3faf0d9c0dd8ef18ddbfba8a96af18a35aae7"
+  "sha256": "b6cf50d50c19a64390d18f4b08c2f45257f479b8ae0ae44790d12ea54d783544"
 }

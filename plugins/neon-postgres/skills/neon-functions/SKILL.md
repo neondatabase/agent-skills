@@ -23,7 +23,7 @@ metadata:
 
 **FIRST**: Use the parent `neon` skill for a Neon overview, getting started with Neon, Neon development best practices, and more.
 
-If the `neon` skill is not installed, fetch it from https://neon.com/docs/ai/skills/neon/SKILL.md or install it with:
+If the `neon` skill is not installed, fetch it from https://neon.com/docs/ai/skills/neon/SKILL.md or, after the user confirms, install it with:
 
 ```bash
 neon skills -s neon -y
@@ -135,7 +135,7 @@ Create the `pg` pool at module scope (reused across requests on the same isolate
 
 ## Function templates
 
-Find webhook, upload processing, and scheduled report templates in the [Neon Function Registry](https://neon.com/functions/templates). Run `neon functions templates list` (CLI 8.11.0+) or browse the [live catalog](https://neon.com/functions/registry/registry.json). Read the template's README to check requirements, then use its code as a reference or [add it to your project](https://neon.com/docs/compute/functions/templates.md).
+Find webhook, upload processing, and scheduled report templates in the [Neon Function Registry](https://neon.com/functions/templates). Run `neon functions templates list` or browse the [live catalog](https://neon.com/functions/registry/registry.json). Read the template's README to check requirements, then use its code as a reference or [add it to your project](https://neon.com/docs/compute/functions/templates.md).
 
 ## Develop Locally and Deploy
 

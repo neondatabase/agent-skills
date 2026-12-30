@@ -14,7 +14,7 @@ description: >-
   and neon-ai-gateway for AI Gateway and LLM calls. Also use for logs,
   Loki, Grafana, observability, Claimable Neon, neon.new, a no-signup
   database, caching, rate limiting, queues, background jobs, and integrations
-  with Redis or Upstash.
+  with Redis or Upstash. Don't use for non-Neon backends.
 metadata:
   source: https://github.com/neondatabase/agent-skills/tree/main/skills/neon
 ---
@@ -143,7 +143,7 @@ For guidance on agent platforms that provision and operate Lakebase Postgres on 
 
 ### Installing and Updating Skills
 
-Install a missing skill with `neon skills -s <skill-name>`. For every new session, run `neon skills status` and update outdated skills with `neon skills update -y`. Skip this for skills that came from a plugin. If the plugin is outdated, suggest that the user update it. **Before you install or update skills, read [Installing the Right Skill](references/getting-started.md#installing-the-right-skill).**
+Install a missing skill with `neon skills -s <skill-name>`. For every new session, run `neon skills status` and update outdated skills with `neon skills update -y` after the user confirms. Skip this for skills that came from a plugin. If the plugin is outdated, suggest that the user update it. **Before you install or update skills, read [Installing the Right Skill](references/getting-started.md#installing-the-right-skill).**
 
 ## Getting Started with Neon
 

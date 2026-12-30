@@ -15,7 +15,7 @@ dist/fn/
     style.css
 ```
 
-Use the [prebuilt directory setup](native-binaries.md#bundler-none-ship-a-prebuilt-directory) with `source: "./dist/fn"` and `bundler: "none"`. Check the [archive size and file count limits](native-binaries.md#size-limits) for the server and frontend combined.
+Use the [prebuilt directory setup](native-binaries.md#bundler-none-ship-a-prebuilt-directory) with `source: "./dist/fn"` and `bundler: "none"`. The server and frontend together count toward the [bundle limits](https://neon.com/docs/compute/functions/reference/runtime-limits.md#runtime).
 
 This example `index.mjs` serves three public files and an API route. Map URLs to known files so a request can never select server code or arbitrary paths. For hashed filenames, generate the map from the frontend build manifest and serve those files with `Cache-Control: public, max-age=31536000, immutable`. Stable filenames like these get `no-cache` so a new deploy shows up.
 
