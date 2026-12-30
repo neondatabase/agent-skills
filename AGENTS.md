@@ -15,13 +15,19 @@ The root [`plugin.json`](plugin.json) and [`mcp.json`](mcp.json) make this repos
 Rules to keep in mind when touching these files:
 
 - The `plugin.json` schema is **closed**. Only `$schema`, `name`, `version`, `description`, `author`, `homepage`, `repository`, `license`, `keywords`, and `extensions` are allowed. Client fields such as `skills`, `mcpServers`, `hooks`, or `logo` are nonconforming at the top level — MCP servers go in `mcp.json`, skills are discovered from `skills/`, and anything else client-specific goes under a reverse-domain `extensions` namespace owned by the client.
-- `mcp.json` transports are `stdio`, `streamable-http`, or `sse`. Note that this differs from `plugins/neon-postgres/mcp.json`, which uses Claude/Cursor's `http` spelling; the two files are intentionally not identical.
+- `mcp.json` transports are `stdio`, `streamable-http`, or `sse`. Note that this differs from `plugins/neon-postgres/.mcp.json`, which uses Claude/Cursor's `http` spelling; the two files are intentionally not identical.
 - Only immediate children of `skills/` are discovered, and each `SKILL.md` frontmatter `name` must match its directory.
 - Hooks, agents, commands, LSP servers, and the `marketplace.json` catalogs are **not** portable v1 components. Hooks and the rest belong inside a plugin under `plugins/`; the catalogs stay at the repo root in `.claude-plugin/` and `.cursor-plugin/`, where Claude Code and Cursor look for them, and point back into `plugins/`. v1 only claims `plugin.json`, `mcp.json`, and `skills/`, so conforming clients ignore those extra root directories.
 - [`kimi.plugin.json`](kimi.plugin.json) is Kimi Code's own manifest and is not a v1 component either, so the closed-schema rule above does not apply to it. It declares `skills` and `mcpServers` inline — nonconforming at the top level of a v1 manifest, but necessary because Kimi does not read `mcp.json` — and it points at the same `skills/` directory, so it needs no vendoring. Conforming v1 clients ignore it, the same way they ignore the catalogs.
-- [`.antigravity-plugin/plugin.json`](.antigravity-plugin/plugin.json) is Antigravity's Marketplace manifest and [`mcp_config.json`](mcp_config.json) is its native MCP configuration. Neither is a v1 component. Keep Antigravity-only metadata and configuration in these files instead of adding nonconforming fields to the portable manifests.
+- [`plugins/antigravity/.antigravity-plugin/plugin.json`](plugins/antigravity/.antigravity-plugin/plugin.json) is Antigravity's Marketplace manifest and [`plugins/antigravity/mcp_config.json`](plugins/antigravity/mcp_config.json) is its native MCP configuration. Neither is a v1 component. `plugins/antigravity/` is the clean package Antigravity installs: `npm run sync:plugins` copies `skills/`, the logo, and `LICENSE` into it, and only the manifest, `mcp_config.json`, `README.md`, `LICENSE`, `assets/`, and `skills/` may live there, so repo-only files such as `evals/` never ship. Keep Antigravity-only metadata and configuration in these files instead of adding nonconforming fields to the portable manifests.
+- [`plugins/minimax/.minimax-plugin/plugin.json`](plugins/minimax/.minimax-plugin/plugin.json) is the MiniMax Plugin manifest, and `plugins/minimax/` is the clean package submitted to the MiniMax Plugin Marketplace (MiniMax Code on desktop and MiniMax Agent in the cloud) in MiniMax's [Plugin V1 format](https://github.com/MiniMax-AI/minimax-code/blob/main/docs/plugins/package-format-v1.md). Neither is a v1 component. MiniMax's format differs from the others:
+  - The manifest lists each skill by path. `npm run sync:plugins` writes that `skills` list along with the skill copies, so don't edit it by hand.
+  - The Neon MCP Server needs the user to sign in, so MiniMax connects it as an **App** through its Connector: [`plugins/minimax/neon.app.json`](plugins/minimax/neon.app.json) names only the Connector `provider`, MiniMax stores the endpoint and OAuth settings, and `mcpServers` stays `[]`.
+  - `icon.png` is the logomark SVG in `assets/` rendered at 512x512. MiniMax's Marketplace validator rejects `darkIcon` for now.
+  - MiniMax's catalog requires the package folder name to match the manifest `name`, so the package is submitted as `plugins/neon/`.
+  - The packaged README is for users only.
 
-`npm run validate:agent-plugin` (part of `validate:ci`) enforces the portable manifest, MCP, and skill-discovery rules above. `npm run validate:antigravity-plugin` checks the Antigravity Marketplace manifest, logo, component paths, and native MCP configuration. The remaining client packaging conventions are checked by their format-specific validators, and `validate:versions` holds the Kimi and Antigravity manifests to the version in `package.json` like every other manifest.
+`npm run validate:agent-plugin` (part of `validate:ci`) enforces the portable manifest, MCP, and skill-discovery rules above. `npm run validate:antigravity-plugin` checks the Antigravity Marketplace manifest, logo, component paths, native MCP configuration, and that `plugins/antigravity/` holds only allowed files and valid JSON. `npm run validate:minimax-plugin` checks the MiniMax manifest, icon, App file, and the files allowed in `plugins/minimax/`. `npm run validate:skills` also fails when a `SKILL.md` body (the text after the frontmatter) is over 24,000 bytes, Antigravity's limit; move detail into `references/*.md` instead. The remaining client packaging conventions are checked by their format-specific validators, and `validate:versions` holds the Kimi, Antigravity, and MiniMax manifests to the version in `package.json` like every other manifest.
 
 ### Portable plugin release ZIP
 
@@ -62,8 +68,10 @@ A Pi package declares extensions, skills, prompt templates, and themes — not M
 **The skills are published to npm as [`@neon/skills`](https://www.npmjs.com/package/@neon/skills), and the README leads with `pi install npm:@neon/skills`** (it still lists the `git:` install as an alternative). Three fields in `package.json` shape that publish:
 
 - `keywords` includes `"pi-package"` — the tag the [pi.dev/packages](https://pi.dev/packages) gallery crawls npm for. A git install works but never appears in the gallery, so the npm publish is what earns the listing (once Pi's next crawl runs). Keep it in mind if you ever reformat `keywords`.
-- `files` narrows the tarball to `skills/`, `assets/`, `plugin.json`, and `mcp.json` (npm always adds `package.json`, `README.md`, and `LICENSE`). Without it a publish would ship the whole tree — `evals/`, `.github/`, `scripts/`, everything.
+- `files` narrows the tarball to `skills/`, `assets/`, `vendor/`, `plugin.json`, and `mcp.json` (npm always adds `package.json`, `README.md`, and `LICENSE`). Without it a publish would ship the whole tree — `evals/`, `.github/`, `scripts/`, everything.
 - `publishConfig.access` is `public`, because npm defaults a **scoped** package to a restricted (paid) publish and rejects it.
+
+`vendor/github.com/neondatabase/postgres-skills/` holds a copy of `postgres-best-practices` from [neondatabase/postgres-skills](https://github.com/neondatabase/postgres-skills) for tools that read skills from the npm package, such as the Neon MCP Server. It stays outside `skills/` because every install channel in this file reads `skills/`: a copy there would add a vendor-agnostic skill to every Neon plugin and a second skills.sh listing next to the one under `neondatabase/postgres-skills`. The path is deep on purpose: when `npx skills add neondatabase/agent-skills --skill <name>` doesn't find `<name>` in `skills/`, the skills CLI searches five directories deep, and an install it finds there is reported to skills.sh under this repo. Never edit the copy. `npm run sync:postgres-skills` regenerates it from one upstream commit and records that commit and a sha256 of the files in `source.json`; `npm run validate:postgres-skills` (part of `validate:ci`, offline) fails when the files no longer match the hash. The portable plugin ZIP above leaves `vendor/` out.
 
 None of these carries a version, so `sync-versions.mjs` neither reads nor writes them, and no validator enforces them. The publish itself is currently a manual `npm publish` rather than automation in this repo — Neon otherwise ships its npm packages from a private mirror — so wiring an automated release from source is still a follow-up.
 
@@ -217,9 +225,11 @@ Use the skills-ref tool to validate your skills:
 ```bash
 npm ci --ignore-scripts
 npm run validate:skills
-# or the full CI gate:
+# or all npm validation checks:
 npm run validate:ci
 ```
+
+The `Validate` job also runs `agy plugin validate --strict plugins/antigravity` with the Antigravity CLI pinned in `.github/workflows/validate.yml`.
 
 You can also validate a single skill directly:
 
@@ -239,6 +249,8 @@ When you add or change a skill that a plugin ships, run `npm run sync:plugins` (
 
 The root Agent Plugins package is the exception: it reads `skills/` directly, so it needs no vendoring and no sync step.
 
+A plugin's MCP configuration under `plugins/` lives in a hidden `.mcp.json` at the plugin root, and its Claude and Cursor manifests point `mcpServers` at `./.mcp.json`. `neon plugins` installs these plugins into Codex and Kimi Code through the third-party plugins CLI, which generates their manifests and copies MCP servers only from a file with that exact name; under any other name those agents get the skills and no Neon MCP Server. `npm run validate:claude-plugins` fails on any other `mcpServers` value. The root `mcp.json` belongs to the Agent Plugins package and keeps its name.
+
 ## Some skill references are generated from the docs
 
 Some `references/` files are not written here: [`scripts/sync-skill-docs.mjs`](scripts/sync-skill-docs.mjs) generates them from the Neon website docs, through the same converter that serves neon.com's `/docs/*.md`. The `SKILL_DOCS` map at the top of the script lists which docs page becomes which file in which skill.
@@ -255,8 +267,9 @@ Some `references/` files are not written here: [`scripts/sync-skill-docs.mjs`](s
 | File | Field |
 | --- | --- |
 | [`plugin.json`](plugin.json) | `version` |
-| [`.antigravity-plugin/plugin.json`](.antigravity-plugin/plugin.json) | `version` |
+| [`plugins/antigravity/.antigravity-plugin/plugin.json`](plugins/antigravity/.antigravity-plugin/plugin.json) | `version` |
 | [`kimi.plugin.json`](kimi.plugin.json) | `version` |
+| [`plugins/minimax/.minimax-plugin/plugin.json`](plugins/minimax/.minimax-plugin/plugin.json) | `version` |
 | [`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json) | `metadata.version` and `plugins[].version` |
 | [`.cursor-plugin/marketplace.json`](.cursor-plugin/marketplace.json) | `metadata.version` |
 | [`plugins/neon-postgres/.claude-plugin/plugin.json`](plugins/neon-postgres/.claude-plugin/plugin.json) | `version` |
@@ -281,22 +294,46 @@ The rewrite is a surgical text replacement rather than a JSON re-serialize, so e
 
 ## CI/CD
 
-Neon maintains **two** agent-skill repositories with a shared, hardened CI pipeline. Keep them aligned when you change CI/CD in either repo.
+Neon maintains **three** agent-skill repositories with a shared, hardened CI pipeline. Keep them aligned when you change CI/CD in any of them.
 
 | Repo | GitHub | What CI validates |
 | --- | --- | --- |
-| **agent-skills** (this repo) | [neondatabase/agent-skills](https://github.com/neondatabase/agent-skills) | Every skill under `skills/` via `skills-ref` and its reference graph, plus the root Agent Plugins v1 package, both marketplace catalogs and plugin manifests, the vendored plugin skills, the docs-generated skill references, and every manifest version against `package.json` |
-| **neon-for-agent-platforms** | [neondatabase/neon-for-agent-platforms](https://github.com/neondatabase/neon-for-agent-platforms) | Every skill under `skills/` via `skills-ref` |
+| **agent-skills** (this repo) | [neondatabase/agent-skills](https://github.com/neondatabase/agent-skills) | Every skill under `skills/` via `skills-ref`, its reference graph, and external HTTP(S) links, plus the root Agent Plugins v1 package, both marketplace catalogs and plugin manifests, the vendored plugin skills, the docs-generated skill references, the vendored postgres-skills copy (plus daily upstream drift check), and every manifest version against `package.json` |
+| **neon-for-agent-platforms** | [neondatabase/neon-for-agent-platforms](https://github.com/neondatabase/neon-for-agent-platforms) | Every skill under `skills/` via `skills-ref`, its reference graph, and external HTTP(S) links |
+| **postgres-skills** | [neondatabase/postgres-skills](https://github.com/neondatabase/postgres-skills) | Every skill under `skills/` via `skills-ref`, its reference graph, and external HTTP(S) links |
 
-Shared pipeline shape (both repos):
+Shared pipeline shape (all three repos):
 
-- Workflow: `.github/workflows/validate.yml` (job name **Validate**)
+- Workflows: `.github/workflows/validate.yml` (job name **Validate**) and `.github/workflows/check-links.yml` (job name **Check external links**, daily schedule + PR/main push; zero-dependency `scripts/check-skill-links.mjs`)
 - Install: `npm ci --ignore-scripts` from `package-lock.json`
-- Entry point: `npm run validate:ci`
+- Entry points: `npm run validate:ci` and `npm run validate:links`
 - Supply chain: SHA-pinned GitHub Actions, exact-pinned npm dependencies (`save-exact=true` in `.npmrc`, no ranges and no unpinned `npx`), `package-lock.json` resolving from `registry.npmjs.org`, `harden-runner` egress audit, Dependabot for `github-actions` + `npm`
 
-**Repo-specific (keep — do not drop when aligning):** this repo also validates the root **Agent Plugins v1 package** and the Cursor and Claude **plugin manifests** under `plugins/`. That's why `validate:ci` here is `validate:agent-plugin && validate:antigravity-plugin && validate:plugins && validate:versions && validate:skills && validate:references && validate:skill-docs` (vs. skills-only in `neon-for-agent-platforms`) and why this workflow also filters on `plugins/**`, `assets/**`, `plugin.json`, `mcp.json`, `mcp_config.json`, `kimi.plugin.json`, `.antigravity-plugin/**`, `.claude-plugin/**`, and `.cursor-plugin/**`. Do not drop these client-specific filters: the Antigravity and Kimi manifests and the two catalogs hold synced version fields, so losing one would let a version-bearing change skip `validate:versions`. Alignment means matching the shared shape above, **not** stripping this repo's plugin checks.
+**Repo-specific (keep — do not drop when aligning):** this repo also validates the root **Agent Plugins v1 package** and the Cursor and Claude **plugin manifests** under `plugins/`, and runs `.github/workflows/sync-postgres-skills.yml` (`npm run check:postgres-skills-upstream`) daily to catch upstream changes in `neondatabase/postgres-skills`. That's why `validate:ci` here is `validate:agent-plugin && validate:antigravity-plugin && validate:minimax-plugin && validate:plugins && validate:versions && validate:skills && validate:references && validate:skill-docs && validate:postgres-skills` (vs. skills + references in `neon-for-agent-platforms` and `postgres-skills`) and why this workflow also filters on `plugins/**`, `assets/**`, `vendor/**`, `plugin.json`, `mcp.json`, `kimi.plugin.json`, `.claude-plugin/**`, and `.cursor-plugin/**` (the Antigravity and MiniMax files live under `plugins/**`). Do not drop these client-specific filters: the Antigravity, Kimi, and MiniMax manifests and the two catalogs hold synced version fields, so losing one would let a version-bearing change skip `validate:versions`. Alignment means matching the shared shape above, **not** stripping this repo's plugin checks.
 
-**When you change CI/CD here** — workflow triggers, install hardening, `skills-ref` pinning, Dependabot config, or validate scripts — **apply the same change to [neondatabase/neon-for-agent-platforms](https://github.com/neondatabase/neon-for-agent-platforms)**, preserving each repo's intentional differences (this repo's plugin validation and `plugins/**` path filter).
+### Skill evals
 
-`neon-for-agent-platforms` has no `plugins/` directory and no root `plugin.json` yet, so `validate:agent-plugin`, `validate:antigravity-plugin`, `validate:versions`, and the `assets/**`/`plugin.json`/`mcp.json`/`mcp_config.json`/`kimi.plugin.json`/`.antigravity-plugin/**` path filters do **not** port over as-is. Giving that repo its own portable manifest is a follow-up; until then, this is an intentional difference rather than drift. The same goes for `validate:skill-docs`: its `SKILL_DOCS` map names only this repo's skills, so it is not ported either.
+`.github/workflows/skill-evals.yml` (commit status **Skill evals**, this repo only) runs for every pull request to `main` and passes at once when `skills/` is unchanged. Otherwise coding agents get the skills from the merge commit in [Gauge](https://withgauge.com) and work on two kinds of prompts:
+
+- **Features:** build an app. Checked for Adoption, Correctness, and Deployed.
+- **Skill loading:** the first two minutes of a request, checked for which skills the agent opens. The cases are in [`evals/skill-triggers.json`](evals/skill-triggers.json).
+
+The check fails when a prompt gets worse, meaning one of its checks:
+
+1. fails in the first session,
+2. fails in up to three more sessions, and
+3. passes in at least two of three sessions with the skills from `main`.
+
+It also fails when a prompt could not be tested or compared.
+
+- `skill-evals-request.yml` runs from the pull request and only triggers the check. The check runs the workflow and script on `main`, so changes to them take effect after they merge.
+- To rerun, open Details on the status. A rerun reuses finished sessions for the same skills, so it retries only untested prompts and cannot clear a "Worse" result.
+- Drafts are not tested until they are ready for review. A pull request from a fork passes when it changes no skill. Otherwise it gets a comment and no status, because its skills are never tested.
+- To investigate, open the Gauge session IDs listed in the pull request comment.
+- When you add a skill or change a `description`, add or update its cases in `evals/skill-triggers.json`. `expect` lists every skill the agent must open (empty means no Neon skill), and `avoid` lists skills it must not open. `route.*` cases start in the parent `neon` skill. These cases catch a skill that is missing, renamed, or opened when it should not be. They rarely catch weaker wording: names, descriptions, and the `neon` skill back each other up, so agents still find the right skill when one of them is wrong. Cases are read from `main`, so new ones count after they merge. When you remove or rename a skill, update its cases in the same pull request: the check then skips the old ones, and `npm run validate:skills` fails until every case names an existing skill.
+- Gauge loads skills through the fork `neon-solutions/agent-skills`, because it often fails to read repositories in this organization. The fork needs no syncing: GitHub serves this repo's commits through it.
+- The feature prompts are Gauge evals tagged `skill-gate-template`, `scenario:<key in APPS>`, and `service:<key in SERVICES>`. Adding or removing one means changing `TEMPLATE_COUNT` in [`scripts/skill-evals.mjs`](scripts/skill-evals.mjs). `GAUGE_API_KEY` is a secret of the `skill-evals` environment, which only `main` can use. It gives access to the whole Gauge organization, so never expose it to a workflow that runs from a branch.
+
+**When you change CI/CD here** — workflow triggers, install hardening, `skills-ref` pinning, Dependabot config, or shared validate/link-check scripts — **apply the same change to [neondatabase/neon-for-agent-platforms](https://github.com/neondatabase/neon-for-agent-platforms) and [neondatabase/postgres-skills](https://github.com/neondatabase/postgres-skills)**, preserving each repo's intentional differences (this repo's plugin validation and `plugins/**` path filter).
+
+`neon-for-agent-platforms` has no `plugins/` directory and no root `plugin.json` yet, so `validate:agent-plugin`, `validate:antigravity-plugin`, `validate:minimax-plugin`, `validate:versions`, and the `assets/**`/`plugin.json`/`mcp.json`/`kimi.plugin.json` path filters do **not** port over as-is. Giving that repo its own portable manifest is a follow-up; until then, this is an intentional difference rather than drift. The same goes for `validate:skill-docs`, whose `SKILL_DOCS` map names only this repo's skills, and `validate:postgres-skills`, which checks a copy only this repo's npm package ships: neither is ported.

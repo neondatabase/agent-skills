@@ -40,6 +40,7 @@ const CATALOGS = [
 const CLIENT_MANIFESTS = [
   ".claude-plugin/plugin.json",
   ".cursor-plugin/plugin.json",
+  ".minimax-plugin/plugin.json",
 ];
 
 const repoRoot = process.cwd();
@@ -284,7 +285,11 @@ async function main() {
 
   await planFile(LOCKFILE, "lockfile", version);
   await planFile("plugin.json", "manifest", version);
-  await planFile(".antigravity-plugin/plugin.json", "manifest", version);
+  await planFile(
+    "plugins/antigravity/.antigravity-plugin/plugin.json",
+    "manifest",
+    version,
+  );
   await planFile("kimi.plugin.json", "manifest", version);
   for (const catalog of CATALOGS) {
     await planFile(catalog, "catalog", version);

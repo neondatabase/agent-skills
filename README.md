@@ -30,6 +30,12 @@ A comprehensive index of documentation and best practices for Lakebase Postgres 
 
 > **Migration:** Branching and egress optimization now live in `neon-postgres`. If you previously installed `neon-postgres-branches` or `neon-postgres-egress-optimizer`, update `neon-postgres` and remove those stale local skill directories.
 
+### Postgres Best Practices
+
+[![postgres-best-practices](https://shieldcn.dev/skills/installs/neondatabase/postgres-skills/postgres-best-practices.svg?variant=branded&size=xs&label=postgres-best-practices)](https://skills.sh/neondatabase/postgres-skills/postgres-best-practices)
+
+Vendor-agnostic best practices for PostgreSQL 14 through 18: schema design, indexing, query optimization and patterns, performance diagnostics, transaction isolation, connection pooling, bulk loading, security and roles, backup and restore, logical replication, hot standby, and major version upgrades. Maintained in [neondatabase/postgres-skills](https://github.com/neondatabase/postgres-skills).
+
 ### Neon Auth
 
 [![neon-auth](https://shieldcn.dev/skills/installs/neondatabase/agent-skills/neon-auth.svg?variant=branded&size=xs&label=neon-auth)](https://skills.sh/neondatabase/agent-skills/neon-auth)
@@ -58,7 +64,7 @@ One API and one Neon credential for frontier and open-source LLMs from multiple 
 
 [![neon-functions](https://shieldcn.dev/skills/installs/neondatabase/agent-skills/neon-functions.svg?variant=branded&size=xs&label=neon-functions)](https://skills.sh/neondatabase/agent-skills/neon-functions)
 
-Long-running, serverless Node.js HTTP functions deployed onto your Neon branch, with `DATABASE_URL` injected automatically and compute that runs next to your data.
+Serverless Node.js compute for JavaScript and TypeScript, from a single HTTP endpoint to a full-stack app or a long-running agent. Functions run on your Neon branch, get its `DATABASE_URL` when Postgres is enabled, and scale to zero when idle.
 
 ### Neon Realtime
 
@@ -80,11 +86,13 @@ The Claude Code and Cursor packaging under `plugins/` remains available for clie
 
 ### Antigravity Plugin
 
-Antigravity reads its Marketplace metadata from [`.antigravity-plugin/plugin.json`](.antigravity-plugin/plugin.json) and its native Neon MCP Server configuration from [`mcp_config.json`](mcp_config.json). Install the plugin from this repository:
+The Antigravity plugin lives in [`plugins/antigravity/`](plugins/antigravity/). It holds only what the plugin ships: the Marketplace metadata in [`.antigravity-plugin/plugin.json`](plugins/antigravity/.antigravity-plugin/plugin.json), the native Neon MCP Server configuration in [`mcp_config.json`](plugins/antigravity/mcp_config.json), a README, the logos, and a copy of the skills. Install the plugin from that directory:
 
 ```bash
-agy plugin install https://github.com/neondatabase/agent-skills
+agy plugin install https://github.com/neondatabase/agent-skills/tree/main/plugins/antigravity
 ```
+
+Installing from the repository root no longer includes the Neon MCP Server. If you installed that way, run `agy plugin uninstall neon` (or `agy plugin uninstall neon-postgres`), then install from the URL above.
 
 Confirm that Antigravity discovered the plugin, its skills, and the MCP server:
 
@@ -140,6 +148,18 @@ Or straight from this repo:
 ```bash
 pi install git:github.com/neondatabase/agent-skills
 ```
+
+### npm package
+
+[`@neon/skills`](https://www.npmjs.com/package/@neon/skills) contains every skill under `skills/` and a copy of `postgres-best-practices` from [neondatabase/postgres-skills](https://github.com/neondatabase/postgres-skills), for tools that read skills from the package:
+
+```text
+node_modules/@neon/skills/skills/<skill>/SKILL.md
+node_modules/@neon/skills/vendor/github.com/neondatabase/postgres-skills/skills/postgres-best-practices/SKILL.md
+node_modules/@neon/skills/vendor/github.com/neondatabase/postgres-skills/source.json   # upstream commit
+```
+
+Pi, the plugins, and `npx skills add neondatabase/agent-skills` load only `skills/`. Install `postgres-best-practices` on its own with `npx skills add neondatabase/postgres-skills`.
 
 ## Usage
 
