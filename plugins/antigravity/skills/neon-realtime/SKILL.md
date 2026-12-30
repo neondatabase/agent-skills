@@ -155,7 +155,7 @@ Migrating from Electric: Realtime is a drop-in replacement for Electric's role i
 
 ## Setup
 
-Check the [supported regions](https://neon.com/docs/realtime/overview.md#which-regions-is-it-enabled-in). Child branches inherit Realtime.
+Check the [supported regions](https://neon.com/docs/realtime/overview.md#which-regions-is-it-enabled-in). Child branches inherit Realtime. Subscriptions fail when IP Allow covers the branch or the project blocks public connections (`references/network-controls.md` in the `neon` skill).
 
 - **For a new app**, run `neon bootstrap my-app --template realtime-react`, then `neon deploy` in `my-app` to enable Realtime.
 - **For an existing app**, run `neon config add realtime` to declare [`preview: { realtime: true }`](https://neon.com/docs/reference/neon-ts.md#realtime) in `neon.ts`, then `neon deploy` (add `--env <file>` when Functions in `neon.ts` read secrets from that file). Alternatively, run [`neon realtime enable --allowed-origin <app origin>`](https://neon.com/docs/cli/realtime.md) on the linked branch.

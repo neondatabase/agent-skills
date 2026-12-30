@@ -45,6 +45,10 @@ Object Storage, Functions, AI Gateway, and Realtime are currently available on p
 
 On [Claimable Neon](references/claimable-neon.md) projects, Functions, Object Storage, and AI Gateway become available after the project is claimed.
 
+### IP Allow and Private Networking
+
+These controls protect Postgres connections only. When IP Allow covers the branch or the project blocks public connections, Functions can't connect to Postgres, and Managed Better Auth and Realtime stop working. Never disable a control or widen the allowlist to make a service work. **Before you enable a service in a project that uses one, or turn one on, read [references/network-controls.md](references/network-controls.md).**
+
 ## Architecture: How to Use Neon
 
 **Building applications.** Use Neon Functions to run JavaScript and TypeScript application code, from individual endpoints to complete applications. A single Function can handle server-side rendering (SSR), serve [static assets](references/static-pages.md), expose APIs, and run application logic alongside Lakebase Postgres. Keep database credentials and third-party API keys in server code, never in browser bundles. Functions scale to zero when idle and support both short requests and long-running compute.
@@ -91,7 +95,7 @@ New projects are created in AWS regions. Prefer pooled `DATABASE_URL` for applic
 | SQL, schema, inspect, search | `neon-postgres` |
 | Existing PostgREST / Supabase database client | Data API (`dataApi` in `neon.ts`) |
 
-Use `neon-auth` to choose identity and to implement Managed Better Auth; the [Auth guide](references/auth.md) points there. Keep existing Better Auth, Clerk, and Supabase Auth unless the user asked to migrate login. Auth requests fail on branches IP Allow applies to and when public access is blocked for Private Networking, even though enabling Auth succeeds. Leave those protections in place.
+Use `neon-auth` to choose identity and to implement Managed Better Auth; the [Auth guide](references/auth.md) points there. Keep existing Better Auth, Clerk, and Supabase Auth unless the user asked to migrate login.
 
 Neon has no built-in key-value store or message queue. Keep any Redis or queue the app already uses. Add one only when the workload needs shared state or durable delivery.
 
