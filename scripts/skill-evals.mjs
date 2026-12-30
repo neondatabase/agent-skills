@@ -118,10 +118,17 @@ export function report(answer, job) {
     const { status, title, text } = done[result];
     return { status, title, text: text + details, url: link ?? job };
   }
+  const later = {
+    limit: "The check reached its limit. Rerun the job tomorrow",
+    paused: "The check is switched off. Rerun the job later",
+  };
+  const title = Object.hasOwn(later, answer?.reason)
+    ? later[answer.reason]
+    : "The check could not run. Rerun the job to try again";
   return {
     status: "error",
-    title: "The check could not run. Rerun the job to try again",
-    text: `**The check could not run.** This says nothing about the skills. A maintainer can [rerun the job](${job}).`,
+    title,
+    text: `**${title.split(". ")[0]}.** This says nothing about the skills. A maintainer can [rerun the job](${job})${title.includes("tomorrow") ? " tomorrow" : ""}.`,
     url: job,
   };
 }
@@ -226,8 +233,9 @@ async function main() {
   });
   const { status, title, text, url } = report(answer, jobUrl);
   console.log(title);
-  await comment(number, commit, text, { create: true });
+  // The status first: it is what the merge waits for.
   await setStatus(commit, status, title, url);
+  await comment(number, commit, text, { create: true });
   if (status !== "success") process.exitCode = 1;
 }
 
