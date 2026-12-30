@@ -10,7 +10,8 @@ description: >-
   Auth, or another IdP. User asked to migrate from Supabase Auth: Managed
   Better Auth. A required plugin outside Managed support: self-managed Better
   Auth on a Neon Function or the existing app host. Also use for auth APIs in
-  @neon/neon-js.
+  @neon/neon-js. Don't use for setting up or debugging
+  non-Neon auth providers.
 metadata:
   parent: neon
   source: https://github.com/neondatabase/agent-skills/tree/main/skills/neon-auth
@@ -18,7 +19,7 @@ metadata:
 
 **FIRST**: Use the parent `neon` skill for a Neon overview, getting started with Neon, Neon development best practices, and more.
 
-If the `neon` skill is not installed, fetch it from https://neon.com/docs/ai/skills/neon/SKILL.md or install it with:
+If the `neon` skill is not installed, fetch it from https://neon.com/docs/ai/skills/neon/SKILL.md or, after the user confirms, install it with:
 
 ```bash
 neon skills -s neon -y
@@ -37,7 +38,7 @@ Inspect existing identity and the required login features before provisioning. A
 | Situation | What to do |
 | --- | --- |
 | No existing auth | Default to Managed Better Auth. [Managed setup](#managed-setup), then [references/managed-auth.md](references/managed-auth.md). |
-| Needs a feature Managed does not offer | Self-managed Better Auth on the existing app host (Vercel or similar) or a Neon Function. Keep Lakebase Postgres. Confirm the **installed** Better Auth version documents that exact flow before recommending the move. If support stays unresolved, keep the current identity. [references/self-managed.md](references/self-managed.md). |
+| Needs a feature Managed does not offer | Confirm the **installed** Better Auth version documents that exact flow. If support stays unresolved, keep the current identity. Run a new self-managed Better Auth server on a Neon Function, or reuse the app's existing `/api/auth` routes. Keep Lakebase Postgres. [references/self-managed.md](references/self-managed.md). |
 | Already has Better Auth | Keep it. It works with the other Neon primitives. Migrate to Managed only if the user asks. |
 | User asked to migrate from Supabase Auth | Managed Better Auth. [Supabase Auth](#supabase-auth). Moving only Postgres or adding a Function keeps Supabase Auth. |
 | Clerk, Auth.js, Supabase Auth, or another working IdP | Keep it unless the user asks to migrate. |
@@ -58,7 +59,7 @@ Configure supported Managed plugins through Neon (Console, API, or `neon neon-au
 
 ## Availability
 
-Managed Better Auth is generally available. AWS regions only. It cannot be enabled on a project with IP Allow or Private Networking.
+Managed Better Auth is generally available. AWS regions only. Auth requests fail on branches IP Allow applies to and when public access is blocked for Private Networking.
 
 Organization is separately Partial / Beta. Hosting self-managed Better Auth in a Neon Function follows Functions availability and claim rules; use the `neon-functions` skill for that host. An unclaimed project that can enable Auth still cannot use Functions until claim.
 

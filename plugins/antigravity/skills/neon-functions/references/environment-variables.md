@@ -17,6 +17,8 @@ Neon injects branch-scoped connection strings and service URLs at runtime — yo
 
 Object storage (`AWS_*`) and AI Gateway (`NEON_AI_GATEWAY_*`) vars are also injected when those services are declared — see the `neon-object-storage` and `neon-ai-gateway` skills.
 
+For Realtime, enable it on the branch first, then declare `NEON_REALTIME_SECRET` as required on Functions that seal queries. Also pass `NEON_REALTIME_URL` if the Function itself subscribes or validates the whole Realtime config with `parseEnv(config)`. See `neon-realtime` for setup.
+
 `neon env pull` / `neon-env run` / `neon dev` emit `NEON_BRANCH`, `NEON_BRANCH_ID`, `NEON_FUNCTION_HOST_SUFFIX` (and the connection strings) into your local dev environment too, so local runs mirror the deployed runtime.
 
 **Your own secrets** are per-deployment. Preferred path: declare them in `neon.ts` and run `neon deploy --env <file>`. `<file>` is the gitignored file env pull already writes (`.env` if that file exists, otherwise `.env.local`). Env pull writes Neon-managed vars only; add Function secrets to that file. Declare each one with both `value` and `required` (needs `@neon/config` 1.13.0 and `neon` 9.2.0 or later, and `@neon/env` 2.1.0 or later where the function calls `parseEnv`; older `parseEnv` treats every declared key as required):
@@ -47,7 +49,7 @@ Prefer a declaration over a string such as `process.env.X!`. A string is validat
 
 `neon functions deploy --env KEY=VALUE` is the manual path (repeatable; `--env KEY=` deletes a key; unmentioned keys carry over). Use it for a targeted env update, not a full `neon.ts` apply.
 
-Load Function secrets into the same file env pull wrote, then `neon deploy --env <file>`. Pull the branch's Neon-managed vars onto disk for local dev with `neon env pull` (`link`/`checkout` do this automatically; pass `--no-env-pull` to skip and use `neon-env run -- <cmd>` for runtime injection). Limits: ≤1,000 vars, ≤64 KiB total, and the `NEON_` prefix is reserved.
+A variable you set overrides any injected value with the same name. Check the [deployment limits](https://neon.com/docs/compute/functions/environment-variables.md#constraints) for variable count and total size.
 
 ## How to get the function URL
 
@@ -72,7 +74,7 @@ const res = await fetch(`${functionBaseUrl("todos")}/api/todos`);
 
 It reads `process.env` by default. Pass the two variables explicitly when they come from elsewhere: `functionBaseUrl("todos", { NEON_BRANCH_ID, NEON_FUNCTION_HOST_SUFFIX })`. It throws when either variable is missing; run `neon env pull` (or `neon env pull -s functions` for only the branch variables) to fix that locally. The function does not have to be deployed for the URL to resolve, but the request fails until it is.
 
-Browser code has no access to these variables. Build the URL on the server with `functionBaseUrl` and pass it to the client.
+Pass the URL to the browser from the server. For a client-only build, resolve `invocation_url` with `neon functions get <slug>` on the target branch and expose only that URL as public configuration. A preview must use its own URL.
 
 Older releases wrote one `NEON_FUNCTION_<SLUG>_BASE_URL` per function and exposed `env.functions.<slug>.baseUrl`. `neon` 9 and `@neon/env` 2 removed both, and `neon env pull` deletes those lines. Replace them with `functionBaseUrl("<slug>")`.
 

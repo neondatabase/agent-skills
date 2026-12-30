@@ -299,6 +299,7 @@ const ALLOWED_FILES = new Set([
   ".antigravity-plugin/plugin.json",
   "mcp_config.json",
   "README.md",
+  "LICENSE",
 ]);
 const ALLOWED_DIRS = ["assets/", "skills/"];
 

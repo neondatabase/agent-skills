@@ -1,5 +1,7 @@
 # Getting started with Neon: skills, CLI, MCP, and linking
 
+Before you run a command here with `-y` or `--yes`, a global install, or a config write, show the user the command and wait for confirmation, unless they already said to run without asking.
+
 ### Installing the Right Skill
 
 First check whether the target skill is already installed and accessible (for example, it appears in the available skills list or its `SKILL.md` is present). If it is, use it directly. If it is not installed, install it with `neon skills`:
@@ -58,7 +60,7 @@ neon init --agent cursor \
   --region-id aws-us-east-2 -y
 ```
 
-`--services` may declare `auth`, `data-api`, `functions`, `object-storage`, `ai-gateway`, and `realtime` (repeat the flag or comma-separate). Pass `postgres` alone for the bare starter policy. It writes `neon.ts`; it does not deploy or wire the app. Selecting `data-api` also declares Auth (the default Data API provider requires it). Use `data-api` only for PostgREST / Supabase database-client compatibility.
+`--services` may declare `auth`, `data-api`, `functions`, `object-storage`, `ai-gateway`, `realtime`, and `search` (repeat the flag or comma-separate). Pass `postgres` alone for the bare starter policy. It writes `neon.ts`; it does not deploy or wire the app. Selecting `data-api` also declares Auth (the default Data API provider requires it). Use `data-api` only for PostgREST / Supabase database-client compatibility.
 
 With `-y`, `init` installs the Neon plugin globally where the agent supports it (its MCP server signs in with OAuth). Other agents get skills and the MCP server globally, with an API key when the CLI credential can mint one, OAuth otherwise. `--mcp-auth` and `--mcp-config-location` change the MCP setup; see `neon init --help`. Omit `--mcp-auth` unless the user asks for a method.
 
