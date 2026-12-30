@@ -45,6 +45,8 @@ export default async function handler(request) {
 }
 ```
 
+For SSR, serve known assets on `GET` and pass every other request unchanged to the framework's server handler, such as `server.fetch(request)`, including `POST` server actions. The directory ships as-is, so bundle runtime dependencies into `index.mjs`.
+
 ## Stream larger files from Neon Object Storage
 
 Use the `neon-object-storage` skill to configure the bucket. Install `@aws-sdk/client-s3` and include it in the server build. The SDK reads the branch's injected credentials, region, and endpoint.

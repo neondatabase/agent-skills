@@ -87,6 +87,11 @@
     "expect": ["neon-functions"],
     "prompt": "Host a WebSocket server on Neon that shows who is typing in a chat room."
   },
+  {
+    "id": "neon-functions.full-stack",
+    "expect": ["neon-functions"],
+    "prompt": "Host my TanStack Start app on Neon, including its server-rendered pages, API routes and static files."
+  },
 
   {
     "id": "neon-object-storage.uploads",
@@ -201,6 +206,11 @@
     "id": "route.auth-and-files",
     "expect": ["neon", "neon-auth", "neon-object-storage"],
     "prompt": "Use the neon skill. Build a new app where people sign in and upload PDF files that only they can open."
+  },
+  {
+    "id": "route.upload-processing",
+    "expect": ["neon", "neon-object-storage", "neon-functions"],
+    "prompt": "Use the neon skill. When someone uploads a photo, make a thumbnail and store it next to the original."
   },
   {
     "id": "route.functions-and-ai",
