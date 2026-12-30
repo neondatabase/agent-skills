@@ -4,3 +4,7 @@
 # would break their sha256 headers; regenerate with npm run sync:docs instead.
 skills/neon-realtime/references/
 plugins/*/skills/neon-realtime/references/
+
+# Byte-for-byte copy of neondatabase/postgres-skills, checked by
+# npm run validate:postgres-skills; refresh with npm run sync:postgres-skills.
+vendor/

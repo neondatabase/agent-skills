@@ -1,6 +1,10 @@
 #!/bin/bash
 set -e
 
+# Fail fast when a SKILL.md body is over Antigravity's 24,000-byte limit, so
+# the problem shows up before the push instead of in CI.
+node scripts/validate-skills.mjs --size-only
+
 # Keep vendored plugin skills in sync with the top-level source of truth so
 # committed plugins always ship real skill files. See CONTRIBUTING.md.
 #
@@ -9,12 +13,21 @@ set -e
 # overwrites them from skills/ on every run, so there is no hand edit to catch.
 # The -d test matters because an unmatched glob is passed through literally,
 # and git add on a literal pattern aborts the commit with a pathspec error.
-node scripts/sync-plugin-skills.mjs
-for skills_dir in plugins/*/skills; do
+#
+# The script prints any client manifest whose generated skills list it
+# rewrote (the MiniMax manifest lists each skill by path); only those are
+# staged, for the same reason as the version sync below.
+synced_manifests=$(node scripts/sync-plugin-skills.mjs)
+for skills_dir in plugins/*/skills plugins/antigravity/assets; do
   if [ -d "$skills_dir" ]; then
     git add "$skills_dir"
   fi
 done
+if [ -n "$synced_manifests" ]; then
+  while IFS= read -r manifest_file; do
+    git add "$manifest_file"
+  done <<<"$synced_manifests"
+fi
 
 # Keep every manifest's version in step with package.json, the single source
 # of truth, so a release is one edit rather than six.

@@ -1,0 +1,22 @@
+name: Skill evals request
+
+# Starts skill-evals.yml, which holds the Gauge key and therefore runs from main.
+# This workflow runs from the pull request, so it must never get a secret.
+
+on:
+  # No paths filter: a required check that never starts blocks the merge.
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+jobs:
+  request:
+    name: Request skill evals
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('{"group":"neondatabase-protected-runner-group","labels":"linux-ubuntu-latest"}') }}
+    steps:
+      - name: Request
+        run: echo "The Skill evals workflow reports its result on this commit."

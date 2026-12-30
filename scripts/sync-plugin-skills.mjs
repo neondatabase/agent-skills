@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 
 // Vendors real copies of the mapped skills from the top-level `skills/`
-// (the source of truth) into each plugin's `skills/` directory. Plugins are
+// (the source of truth) into each plugin's `skills/` directory, plus any
+// top-level files or directories listed in PLUGIN_PATHS (such as a logo). Plugins are
 // distributed as git repositories, and consumers (Cursor, Claude) reject or
 // ignore symlinks that escape the plugin root, so the copies must be real
 // files committed to the repo.
@@ -19,7 +20,22 @@ import process from "node:process";
 // automatically); an array vendors only the named skill directories, e.g.
 // ["neon", "neon-postgres"].
 const PLUGIN_SKILLS = {
+  antigravity: "*",
+  minimax: "*",
   "neon-postgres": "*",
+};
+
+// Other files or directories each plugin vendors, keyed by plugin directory
+// name. plugins/antigravity is the clean package Antigravity installs, so it
+// gets only the logo its manifest points at and the license.
+const PLUGIN_PATHS = {
+  antigravity: ["assets/neon-logomark-dark.svg", "LICENSE"],
+};
+
+// Client manifests that list each vendored skill by path, keyed by plugin
+// directory name. The sync rewrites that list, so "*" still ships new skills.
+const SKILL_LIST_MANIFESTS = {
+  minimax: ".minimax-plugin/plugin.json",
 };
 
 const repoRoot = process.cwd();
@@ -150,6 +166,37 @@ async function compareSkill(srcDir, destDir, label) {
   }
 }
 
+// Prints the manifest path to stdout when it is rewritten, so the pre-commit
+// hook stages only manifests the sync changed.
+async function syncSkillList(plugin, skills) {
+  const relPath = path.join("plugins", plugin, SKILL_LIST_MANIFESTS[plugin]);
+  const contents = await fs.readFile(path.join(repoRoot, relPath), "utf8");
+  const expected = skills.map((skill) => `skills/${skill}/SKILL.md`);
+  if (
+    JSON.stringify(JSON.parse(contents).skills) === JSON.stringify(expected)
+  ) {
+    return;
+  }
+  if (checkMode) {
+    fail(`${relPath}: skills list is out of date (run "npm run sync:plugins")`);
+    return;
+  }
+  // Replaces only the top-level "skills" array, so the rest of the
+  // hand-written manifest keeps its formatting.
+  const list = expected.length
+    ? `[\n${expected.map((entry) => `    ${JSON.stringify(entry)}`).join(",\n")}\n  ]`
+    : "[]";
+  const updated = contents.replace(/^( {2}"skills": )\[[^\]]*\]/m, `$1${list}`);
+  if (JSON.stringify(JSON.parse(updated).skills) !== JSON.stringify(expected)) {
+    throw new Error(
+      `${relPath}: could not rewrite the top-level "skills" array`,
+    );
+  }
+  await fs.writeFile(path.join(repoRoot, relPath), updated);
+  process.stdout.write(`${relPath}\n`);
+  process.stderr.write(`Synced the skills list in ${relPath}\n`);
+}
+
 async function main() {
   const mapping = readMapping();
 
@@ -207,6 +254,30 @@ async function main() {
         process.stderr.write(
           `Synced skills/${skill} -> plugins/${plugin}/skills/${skill}\n`,
         );
+      }
+    }
+
+    if (SKILL_LIST_MANIFESTS[plugin]) {
+      await syncSkillList(plugin, skills);
+    }
+  }
+
+  for (const [plugin, entries] of Object.entries(PLUGIN_PATHS)) {
+    for (const entry of entries) {
+      const src = path.join(repoRoot, entry);
+      const dest = path.join(pluginsRoot, plugin, entry);
+      const label = `plugins/${plugin}/${entry}`;
+      if (checkMode) {
+        if ((await fs.stat(src)).isDirectory()) {
+          await compareSkill(src, dest, label);
+        } else if (!(await pathExists(dest))) {
+          fail(`Missing vendored file: ${label} (run "npm run sync:plugins")`);
+        } else if (!(await fs.readFile(src)).equals(await fs.readFile(dest))) {
+          fail(`${label}: content differs from source`);
+        }
+      } else {
+        await copySkill(src, dest);
+        process.stderr.write(`Synced ${entry} -> ${label}\n`);
       }
     }
   }
