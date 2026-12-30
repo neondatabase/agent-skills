@@ -1,6 +1,6 @@
 # Serving static assets from a Neon Function
 
-A single Function can serve the frontend and API from the same origin. Bundle files that change with the app. Keep large files and independently updated content in Neon Object Storage and stream them through the Function.
+A single Function can serve the frontend and API from the same origin. Bundle files that change with the app. Keep large files and independently updated content in Neon Object Storage: link public files directly and private files with short-lived presigned URLs. Stream them through the Function only to check access on every request or control headers, because each open download holds one of the account's [concurrent invocations](https://neon.com/docs/compute/functions/reference/runtime-limits.md#concurrency) (100 by default).
 
 ## Bundle the frontend
 
@@ -17,7 +17,7 @@ dist/fn/
 
 Use the [prebuilt directory setup](native-binaries.md#bundler-none-ship-a-prebuilt-directory) with `source: "./dist/fn"` and `bundler: "none"`. The server and frontend together count toward the [bundle limits](https://neon.com/docs/compute/functions/reference/runtime-limits.md#runtime).
 
-This example `index.mjs` serves three public files and an API route. Map URLs to known files so a request can never select server code or arbitrary paths. For hashed filenames, generate the map from the frontend build manifest and serve those files with `Cache-Control: public, max-age=31536000, immutable`. Stable filenames like these get `no-cache` so a new deploy shows up.
+This example `index.mjs` serves three public files and an API route. Map URLs to known files so a request can never select server code or arbitrary paths. For hashed filenames, generate the map from the frontend build manifest and serve those files with `Cache-Control: public, max-age=31536000, immutable`. Stable filenames like these get `no-cache` so a new deploy shows up, but without an `ETag` they download again on every page load, so prefer hashed names for JavaScript and CSS.
 
 ```javascript
 import { readFile } from "node:fs/promises";
@@ -47,7 +47,7 @@ export default async function handler(request) {
 
 For SSR, serve known assets on `GET` and pass every other request unchanged to the framework's server handler, such as `server.fetch(request)`, including `POST` server actions. The directory ships as-is, so bundle runtime dependencies into `index.mjs`.
 
-## Stream larger files from Neon Object Storage
+## Stream files from Neon Object Storage
 
 Use the `neon-object-storage` skill to configure the bucket. Install `@aws-sdk/client-s3` and include it in the server build. The SDK reads the branch's injected credentials, region, and endpoint.
 
