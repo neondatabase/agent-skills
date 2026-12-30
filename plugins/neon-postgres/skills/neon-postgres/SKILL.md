@@ -292,7 +292,7 @@ Link: https://neon.com/docs/connect/connection-pooling.md
 
 Use this when the user needs to restrict database access by trusted networks, IPs, or CIDR ranges.
 
-IP Allow protects Postgres connections only, and turning it on breaks database access from Functions, Managed Better Auth, and Realtime. Before you turn it on, check which of these the project uses and tell the user (`references/network-controls.md` in the `neon` skill).
+IP Allow protects Postgres connections only, and on the branches it covers it breaks database access from Functions, Managed Better Auth, and Realtime. Before you turn it on, check which of these the project uses and tell the user (`references/network-controls.md` in the `neon` skill).
 
 Link: https://neon.com/docs/introduction/ip-allow.md
 

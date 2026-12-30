@@ -47,7 +47,7 @@ On [Claimable Neon](references/claimable-neon.md) projects, Functions, Object St
 
 ### IP Allow and Private Networking
 
-These controls protect Postgres connections only. While one is on, Functions can't connect to Postgres, and Managed Better Auth and Realtime stop working. **Before you enable a service in a project that uses one, or turn one on, read [references/network-controls.md](references/network-controls.md).**
+These controls protect Postgres connections only. When IP Allow covers the branch or the project blocks public connections, Functions can't connect to Postgres, and Managed Better Auth and Realtime stop working. Never disable a control or widen the allowlist to make a service work. **Before you enable a service in a project that uses one, or turn one on, read [references/network-controls.md](references/network-controls.md).**
 
 ## Architecture: How to Use Neon
 
