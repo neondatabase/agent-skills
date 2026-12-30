@@ -205,16 +205,22 @@ async function main() {
   const { number } = pullRequest;
   const commit = pullRequest.head.sha;
 
-  if (!(await changesSkills(number))) {
+  const skillsChanged = await changesSkills(number).catch(async (error) => {
+    // Without a final status, the pull request would wait forever.
+    if (!isFork) {
+      const { status, title, url } = report(undefined, jobUrl);
+      await setStatus(commit, status, title, url);
+    }
+    throw error;
+  });
+  if (!skillsChanged) {
+    await setStatus(commit, "success", "No skill changed");
     await comment(
       number,
       commit,
       "This pull request does not change any skill.",
-      {
-        create: false,
-      },
+      { create: false },
     );
-    await setStatus(commit, "success", "No skill changed");
     return;
   }
   // A status belongs to the commit, so a fork with the same commit must not replace a branch's result.
