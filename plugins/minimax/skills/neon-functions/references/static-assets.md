@@ -1,6 +1,6 @@
 # Serving static assets from a Neon Function
 
-A single Function can serve the frontend and API from the same origin. Browser code can use relative URLs like `fetch("/api/status")`. Bundle files that change with the app. Keep large files and independently updated content in Neon Object Storage and stream them through the Function.
+A single Function can serve the frontend and API from the same origin. Bundle files that change with the app. Keep large files and independently updated content in Neon Object Storage and stream them through the Function.
 
 ## Bundle the frontend
 
@@ -47,7 +47,7 @@ export default async function handler(request) {
 
 ## Stream larger files from Neon Object Storage
 
-For a large download, let the Function handle routing and access control while Object Storage holds the bytes. Use the `neon-object-storage` skill to configure the bucket. Install `@aws-sdk/client-s3` and include it in the server build. The SDK reads the branch's injected credentials, region, and endpoint.
+Use the `neon-object-storage` skill to configure the bucket. Install `@aws-sdk/client-s3` and include it in the server build. The SDK reads the branch's injected credentials, region, and endpoint.
 
 For example, add `if (pathname === "/guide.pdf") return serveGuide();` before the asset lookup above. This route deliberately makes one known PDF public.
 

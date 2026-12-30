@@ -17,7 +17,7 @@ Neon injects branch-scoped connection strings and service URLs at runtime — yo
 
 Object storage (`AWS_*`) and AI Gateway (`NEON_AI_GATEWAY_*`) vars are also injected when those services are declared — see the `neon-object-storage` and `neon-ai-gateway` skills.
 
-For Realtime, enable it on the branch first, then declare `NEON_REALTIME_SECRET` as required on Functions that seal queries. Also pass `NEON_REALTIME_URL` if the Function itself subscribes or validates the whole Realtime config with `parseEnv(config)`. See `neon-realtime` for setup. After rotating the secret, pull the new value and redeploy.
+For Realtime, enable it on the branch first, then declare `NEON_REALTIME_SECRET` as required on Functions that seal queries. Also pass `NEON_REALTIME_URL` if the Function itself subscribes or validates the whole Realtime config with `parseEnv(config)`. See `neon-realtime` for setup.
 
 `neon env pull` / `neon-env run` / `neon dev` emit `NEON_BRANCH`, `NEON_BRANCH_ID`, `NEON_FUNCTION_HOST_SUFFIX` (and the connection strings) into your local dev environment too, so local runs mirror the deployed runtime.
 

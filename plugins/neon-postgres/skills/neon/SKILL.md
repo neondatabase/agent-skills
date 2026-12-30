@@ -47,15 +47,13 @@ On [Claimable Neon](references/claimable-neon.md) projects, Functions, Object St
 
 ## Architecture: How to Use Neon
 
-Use Neon services individually or branch them together for development, testing, and previews.
-
 **Building applications.** Use Neon Functions to run JavaScript and TypeScript application code, from individual endpoints to complete applications. A single Function can handle server-side rendering (SSR), serve [static assets](references/static-pages.md), expose APIs, and run application logic alongside Lakebase Postgres. Functions scale to zero when idle and support both short requests and long-running compute.
 
 **Shared backends and APIs.** A Hono REST API on Neon Functions can expose a shared set of endpoints described with OpenAPI. Web clients (including SPAs), mobile apps, desktop apps, and third-party clients can call the same public HTTPS endpoints directly. Use Neon Auth or the application's existing identity provider. Verify a JWT or API key and enforce authorization before accessing protected data.
 
 **Agents and streaming.** Functions can run agent loops, host MCP servers, and maintain persistent WebSocket and server-sent event (SSE) connections. For long agent or image streams, have the client call the Function directly with a short-lived JWT. See `neon-functions` for authentication and runtime limits.
 
-**Frameworks and platforms.** Neon works well with Next.js on Vercel and with TanStack Start, Nuxt, SvelteKit, Netlify, and Cloudflare. A full-stack app can run all or part of its backend on Neon Functions, and its framework route handlers and server functions can call Neon services directly.
+**Existing apps.** Keep the app's framework and host. Its route handlers and server functions can call Neon services directly, and new backend work can go on a Function.
 
 ## Building with Neon
 
@@ -82,17 +80,13 @@ New projects are created in AWS regions. Prefer pooled `DATABASE_URL` for applic
 | User asked to migrate from Supabase Auth | `neon-auth` (Managed Better Auth; keep `SupabaseAuthAdapter()` call shapes) |
 | Files, uploads, blobs (no existing object store) | Object Storage |
 | Static assets and application files | Bundle with Functions or serve from Object Storage. **Before you serve pages from a bucket, read [references/static-pages.md](references/static-pages.md)** for what buckets can't do (no website mode, SPA fallbacks, or custom domains). |
-| Application backends, server-side logic, HTTP APIs, webhooks | `neon-functions`, querying Postgres where needed |
+| App and server-side code, HTTP APIs, webhooks, cron, processing Object Storage uploads, agents, streaming responses, custom WebSocket or SSE push | `neon-functions` (AI Gateway for model calls) |
 | Generic REST endpoints | Function or existing handler, not Data API |
-| Cron, scheduled tasks, processing Object Storage uploads | Function Triggers |
-| AI agents and long-running agent loops | Functions with AI Gateway for model calls |
-| Streaming HTTP responses, custom WebSocket or SSE push | Functions |
 | MCP server | `neon-functions`, unless the user asks to deploy it elsewhere |
 | Live queries for realtime, reactive apps and agents; optimistic mutations | `neon-realtime` (`preview.realtime` in `neon.ts`) |
 | LLM calls | AI Gateway |
 | Caching hot reads within a Function | Short-lived, per-isolate in-memory cache for data every caller may read |
 | Shared caching, rate limits | A shared store such as Upstash Redis |
-| Best-effort work after a response | `waitUntil` in the Function |
 | Durable background jobs, queues, retries, delayed delivery | A queue such as Upstash QStash delivering to a Function |
 | SQL, schema, inspect, search | `neon-postgres` |
 | Existing PostgREST / Supabase database client | Data API (`dataApi` in `neon.ts`) |

@@ -55,7 +55,7 @@ Reach for Neon Object Storage for the files an app and its users produce — upl
 
 ## Availability
 
-Before setup, confirm the project is in a [supported region](https://neon.com/docs/get-started/backend-overview.md) (`aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, or `aws-ap-southeast-1`). On Claimable Neon projects, Object Storage becomes available after the project is claimed.
+Before setup, confirm the project is in a [supported region](https://neon.com/docs/get-started/backend-overview.md) (`aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, or `aws-ap-southeast-1`).
 
 ## Architecture: Where Object Storage Fits
 
@@ -64,7 +64,7 @@ Store each object's key in the Postgres row that references it. Use Neon Functio
 - **Direct browser uploads.** In a Neon Function or existing backend, authorize the upload and generate a key such as `uploads/<verified-user-id>/<uuid>` outside the application's asset paths. Issue a short-lived presigned URL for that key. The browser uploads directly to Object Storage using the upload instructions returned by `files.signedUploadUrl()`. Use a [Function Trigger](#processing-uploaded-files) for follow-up work.
 - **Private files.** Authorize the caller for the requested object. Issue a short-lived presigned URL for a direct download, or stream the object through a Function when the app needs to check access on every request or control response headers.
 - **Public assets.** Anyone can read an object in a `public_read` bucket at `${AWS_ENDPOINT_URL_S3}/<bucket>/<object-key>` (see [Environment Variables](#environment-variables)). For frequently requested files, use the production branch's endpoint as the origin for a CDN such as Cloudflare or Vercel. Read preview assets from their own branch endpoints to keep caches separate.
-- **Application pages.** A Function can serve bundled assets and stream larger objects alongside API routes on the same origin. A public bucket can serve a small page directly at an explicit path such as `/index.html`. Buckets have no website mode (`PutBucketWebsite` returns `501 Not Implemented`), SPA fallback, custom domain, or built-in CDN.
+- **Application pages.** A public bucket can serve a small page directly at an explicit path such as `/index.html`. Buckets have no website mode (`PutBucketWebsite` returns `501 Not Implemented`), SPA fallback, custom domain, or built-in CDN.
 
 For help choosing a delivery method, see `references/static-pages.md` in the `neon` skill. For bundling and streaming examples, see `references/static-assets.md` in `neon-functions`.
 
@@ -74,7 +74,7 @@ Set `Content-Type` and `Cache-Control` on `PutObject`. Give each version a new k
 
 ### Processing uploaded files
 
-Use a Function Trigger (`type: "storage_object_created"`) to invoke a Neon Function when a new object lands in a bucket. For example, set `prefix: "uploads/"` to process incoming images and write thumbnails under `thumbnails/` so the output doesn't trigger the Function again. The same pattern works for extracting document text, processing datasets, or indexing files for semantic search. Make the handler idempotent because Neon retries failed deliveries. See `references/function-triggers.md` in `neon-functions` for configuration and handler examples.
+Use a Function Trigger (`type: "storage_object_created"`) to invoke a Neon Function when a new object lands in a bucket. For example, set `prefix: "uploads/"` to process incoming images and write thumbnails under `thumbnails/` so the output doesn't trigger the Function again. Make the handler idempotent because Neon retries failed deliveries. See `references/function-triggers.md` in `neon-functions` for configuration and handler examples.
 
 ## Setup
 
