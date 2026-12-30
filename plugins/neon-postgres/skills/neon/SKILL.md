@@ -47,7 +47,7 @@ On [Claimable Neon](references/claimable-neon.md) projects, Functions, Object St
 
 ## Architecture: How to Use Neon
 
-**Building applications.** Use Neon Functions to run JavaScript and TypeScript application code, from individual endpoints to complete applications. A single Function can handle server-side rendering (SSR), serve [static assets](references/static-pages.md), expose APIs, and run application logic alongside Lakebase Postgres. Functions scale to zero when idle and support both short requests and long-running compute.
+**Building applications.** Use Neon Functions to run JavaScript and TypeScript application code, from individual endpoints to complete applications. A single Function can handle server-side rendering (SSR), serve [static assets](references/static-pages.md), expose APIs, and run application logic alongside Lakebase Postgres. Keep database credentials and third-party API keys in server code, never in browser bundles. Functions scale to zero when idle and support both short requests and long-running compute.
 
 **Shared backends and APIs.** A Hono REST API on Neon Functions can expose a shared set of endpoints described with OpenAPI. Web clients (including SPAs), mobile apps, desktop apps, and third-party clients can call the same public HTTPS endpoints directly. Use Neon Auth or the application's existing identity provider. Verify a JWT or API key and enforce authorization before accessing protected data.
 
