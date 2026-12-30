@@ -14,7 +14,7 @@ Browser ──▶ your app backend ──▶ Neon Function                      
 ```
 
 - Get a **short-lived bearer token** from the identity the app already uses. Do not switch Clerk, Better Auth, Auth.js, Supabase Auth, or Managed Auth in order to call a Function.
-  - Managed Auth, default client (`createAuthClient` / Next wrapper): `authClient.token()`, then `data.token`. Verify with injected `NEON_AUTH_JWKS_URL`, and with `new URL(process.env.NEON_AUTH_BASE_URL!).origin` as both issuer and audience.
+  - Managed Auth, default client (`createAuthClient` / Next wrapper): `authClient.token()`, then `data.token`. In Next.js, the token from `getSession()` isn't a JWT. Verify with injected `NEON_AUTH_JWKS_URL`, and with `new URL(process.env.NEON_AUTH_BASE_URL!).origin` as both issuer and audience.
   - Managed Auth with `SupabaseAuthAdapter()`: that client has no `.token()`. Use `getSession()`, then `data.session.access_token`. Same JWKS, issuer, and audience as above.
   - Existing Better Auth / Auth.js / other signer that already publishes JWKS: use that JWKS URL, issuer, and audience. Inspect the installed contract; cookie or database sessions are not a JWKS.
   - Cookie/database sessions only: mint a short token on the existing app backend (that call is fast and stays within host limits), then the browser calls the Function **directly** with `Authorization: Bearer`. The Function stream must not go through the app host.
