@@ -87,6 +87,11 @@
     "expect": ["neon-functions"],
     "prompt": "Host a WebSocket server on Neon that shows who is typing in a chat room."
   },
+  {
+    "id": "neon-functions.full-stack",
+    "expect": ["neon-functions"],
+    "prompt": "Host my TanStack Start app on Neon, including its server-rendered pages, API routes and static files."
+  },
 
   {
     "id": "neon-object-storage.uploads",
@@ -162,6 +167,11 @@
     "prompt": "Clerk sends users back to the sign-in page after they log in to our Next.js app. Explain the likely causes."
   },
   {
+    "id": "none.django-contact-form",
+    "expect": [],
+    "prompt": "Add a contact form to our Django site that emails us the message."
+  },
+  {
     "id": "none.train-model",
     "expect": [],
     "prompt": "Write a Python script that fine-tunes a small open source language model on a CSV file."
@@ -201,6 +211,11 @@
     "id": "route.auth-and-files",
     "expect": ["neon", "neon-auth", "neon-object-storage"],
     "prompt": "Use the neon skill. Build a new app where people sign in and upload PDF files that only they can open."
+  },
+  {
+    "id": "route.upload-processing",
+    "expect": ["neon", "neon-object-storage", "neon-functions"],
+    "prompt": "Use the neon skill. When someone uploads a photo, make a thumbnail and store it next to the original."
   },
   {
     "id": "route.functions-and-ai",

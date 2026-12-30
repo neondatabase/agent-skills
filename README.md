@@ -64,7 +64,7 @@ One API and one Neon credential for frontier and open-source LLMs from multiple 
 
 [![neon-functions](https://shieldcn.dev/skills/installs/neondatabase/agent-skills/neon-functions.svg?variant=branded&size=xs&label=neon-functions)](https://skills.sh/neondatabase/agent-skills/neon-functions)
 
-Run a Node.js backend on a Neon branch. One Function can handle an API with multiple routes, receive webhooks, or stream an agent's response. Neon supplies the branch's `DATABASE_URL` when Postgres is enabled.
+Serverless Node.js compute for JavaScript and TypeScript, from a single HTTP endpoint to a full-stack app or a long-running agent. Functions run on your Neon branch, get its `DATABASE_URL` when Postgres is enabled, and scale to zero when idle.
 
 ### Neon Realtime
 
