@@ -11,11 +11,11 @@ description: >-
   WebSockets, server-sent events (SSE), and Function Triggers (cron and
   Object Storage uploads). Triggers include "Neon Functions", "Neon
   Compute", "serverless function", "build a backend", "deploy an API",
-  "host my app", "run server-side code", "backend for my frontend", "hide
+  "host my app", "backend for my frontend", "hide
   an API key", "add Stripe", "contact form", "function timeout", "scheduled
   function", "on upload", "function logs", "rate limiting", "DDoS
-  protection", and "production hardening". Don't use for live UIs over
-  database rows; use neon-realtime.
+  protection", and "production hardening". Don't use for non-Neon
+  backends, or for live UIs over database rows; use neon-realtime.
 metadata:
   parent: neon
   source: https://github.com/neondatabase/agent-skills/tree/main/skills/neon-functions
@@ -50,7 +50,7 @@ One Function can serve an entire app with multiple routes, middleware, and modul
 - **Existing apps.** Keep working routes and the current authentication provider. Add a Function for a new service or an API shared with other clients, such as a mobile app. For long agent streams, [call the Function directly from the client](#functions-as-an-agent-backend).
 - **Client-only apps.** Resolve the Function URL for each build's target branch, including previews. Call it directly with a short-lived user token and configure CORS for the app's origin.
 - **Database access.** Query Postgres from the Function or an existing handler. Reserve the Data API for existing PostgREST or Supabase database clients and migrations.
-- **Full-stack apps.** Check the framework's build output for a server entry point and client assets. If the server exposes a Fetch-compatible handler, the Function can use it for server-side rendering and API routes, alongside [bundled assets or files streamed from Neon Object Storage](references/static-assets.md). The Functions overview on neon.com says Functions don't host websites; for apps served through the Function's own handler, follow this skill.
+- **Full-stack apps.** Check the framework's build output for a server entry point and client assets. Check this before you choose a framework for a new app. If the server exposes a Fetch-compatible handler, the Function can use it for server-side rendering and API routes, alongside [bundled assets or files streamed from Neon Object Storage](references/static-assets.md). Next.js standalone output starts its own HTTP server instead, so keep Next.js apps on a host that runs them. The Functions overview and custom domains pages on neon.com say Functions don't host websites; for apps served through the Function's own handler, follow this skill.
 
 Decide which routes allow anonymous access. Verify a JWT or API key and enforce authorization before accessing protected data. Verify provider signatures for webhooks and use `parseTriggerDelivery` for Function Trigger routes.
 

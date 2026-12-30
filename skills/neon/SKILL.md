@@ -13,8 +13,8 @@ description: >-
   Use neon-object-storage for files, uploads, Object Storage, S3 and buckets,
   and neon-ai-gateway for AI Gateway and LLM calls. Also use for logs,
   Loki, Grafana, observability, Claimable Neon, neon.new, a no-signup
-  database, caching, rate limiting, queues, background jobs, and integrations
-  with Redis or Upstash. Don't use for non-Neon backends.
+  database, or pairing Neon with Upstash for cache, Redis, rate limiting,
+  queues, or background jobs. Don't use for non-Neon backends.
 metadata:
   source: https://github.com/neondatabase/agent-skills/tree/main/skills/neon
 ---

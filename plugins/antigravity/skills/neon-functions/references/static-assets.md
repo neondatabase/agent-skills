@@ -45,7 +45,7 @@ export default async function handler(request) {
 }
 ```
 
-For SSR, serve known assets on `GET` and pass every other request unchanged to the framework's server handler, such as `server.fetch(request)`, including `POST` server actions. The directory ships as-is, so bundle runtime dependencies into `index.mjs`.
+For SSR, serve known assets on `GET` and pass every other request unchanged to the framework's server handler, such as `server.fetch(request)`, including `POST` server actions. On a [custom domain](https://neon.com/docs/compute/functions/custom-domains.md), `request.url` keeps the native Neon hostname; read the public one from `x-forwarded-host` for absolute URLs and origin checks. The directory ships as-is, so bundle runtime dependencies into `index.mjs`.
 
 ## Stream files from Neon Object Storage
 
