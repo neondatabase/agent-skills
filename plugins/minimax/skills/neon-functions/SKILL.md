@@ -43,7 +43,7 @@ Use `waitUntil` from `@neon/functions` only for best-effort work after the respo
 
 Check this precondition before setting anything up: Neon Functions is currently available in `aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, and `aws-ap-southeast-1`. Confirm the user's Neon project is in one of these regions.
 
-If IP Allow covers the branch or the project blocks public connections, a Function can't connect to Postgres. Tell the user before you build (`references/network-controls.md` in the `neon` skill).
+If IP Allow covers the branch or the project blocks public connections, a Function can't connect to Postgres. If the Function needs Postgres, tell the user before you build (`references/network-controls.md` in the `neon` skill).
 
 ## Architecture: Where Functions Fit
 
