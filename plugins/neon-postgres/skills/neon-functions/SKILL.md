@@ -135,6 +135,7 @@ Each branch has its own deployment and URL. Pushing to git or deploying the fron
 ```bash
 neon config plan --branch <production-branch> --env <production-env-file>
 neon deploy --branch <production-branch> --env <production-env-file> --no-env-pull
+neon functions get <slug> --branch <production-branch>   # the production URL
 ```
 
 Register webhooks with the production URL, and tell the user if you haven't released yet.

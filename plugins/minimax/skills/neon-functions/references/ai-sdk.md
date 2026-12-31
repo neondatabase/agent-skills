@@ -33,7 +33,7 @@ import { neon } from "@neon/ai-sdk-provider";
 import { attachDatabasePool } from "@neon/functions";
 import { convertToModelMessages, stepCountIs, streamText, tool, type UIMessage } from "ai";
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { cors, getUserId } from "./auth"; // CORS headers and JWT check, as agent-backend.md shows
@@ -63,7 +63,9 @@ export default async function handler(request: Request) {
       countOpenTodos: tool({
         description: "Count the user's open todos.",
         inputSchema: z.object({}),
-        execute: async () => ({ open: await db.$count(todos, eq(todos.userId, userId)) }),
+        execute: async () => ({
+          open: await db.$count(todos, and(eq(todos.userId, userId), eq(todos.done, false))),
+        }),
       }),
     },
     // Let the model call tools and then summarize, instead of stopping after

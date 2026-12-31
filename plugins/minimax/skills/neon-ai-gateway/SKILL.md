@@ -114,7 +114,7 @@ For an **agent**, a model that calls tools in a loop and then answers, add `tool
 ```typescript
 import { neon } from "@neon/ai-sdk-provider";
 import { generateText, tool, stepCountIs } from "ai";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 const { text } = await generateText({
@@ -124,7 +124,8 @@ const { text } = await generateText({
     listTodos: tool({
       description: "List the user's open todos.",
       inputSchema: z.object({}),
-      execute: async () => db.select().from(todos).where(eq(todos.userId, user.id)), // the signed-in user
+      execute: async () =>
+        db.select().from(todos).where(and(eq(todos.userId, user.id), eq(todos.done, false))), // the signed-in user
     }),
   },
   stopWhen: stepCountIs(5), // let the model call tools, then summarize

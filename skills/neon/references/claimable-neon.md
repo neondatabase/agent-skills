@@ -10,7 +10,7 @@ Before you run a command here with `-y` or `--yes`, a global install, or a confi
 
 ## Path
 
-1. If `neon` isn't installed, run each command below as `npx neon@latest`. No global install is needed.
+1. If `neon` isn't installed, run each command below with `npx --yes neon@latest` in place of `neon`. No global install is needed.
 2. If `neon claim --help` does not list `create`, skip to [If neon claim is missing](#if-neon-claim-is-missing).
 3. Write a `neon.ts` that declares the services you need, or skip the file and pass `--service` on create. Postgres is always requested. Request Auth when login is needed. Request `data-api` only for existing PostgREST or `supabase-js` queries, or for an app that can't use a Function.
 4. Create the project: `neon claim create --env-pull` (add `--service auth` if there is no `neon.ts` and login is requested)

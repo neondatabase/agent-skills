@@ -85,7 +85,7 @@ Before installing the Neon CLI globally, modifying agent MCP/skills configs, or 
 
 ### Check the CLI, then credentials
 
-Run `neon --version`. If it's missing, install it with `npm i -g neon`.
+Run `neon --version`. If it's missing, install it with `npm i -g neon`, or in an unattended run use `npx --yes neon@latest` in place of `neon`.
 
 Then look for an account without printing secrets. You have one when `NEON_API_KEY` is set, or when the active row of `neon profile list -o json` (`active: "*"`) has an `account` other than `-`. A `DEFAULT` row with `account: "-"` and `file: "missing"` isn't an account.
 
@@ -100,7 +100,7 @@ Use `neon init --agent <agent>` when both tooling and a project are missing, oth
 
 ## Starting without a Neon account
 
-When there are no credentials and nobody can finish a browser sign-in, create a temporary project with `npx neon@latest claim create`. The user claims it later. Don't do this because existing credentials failed: ask the user to sign in instead. **Read [claimable-neon.md](references/claimable-neon.md) first.** Requests for neon.new, instant Postgres, or a database without a signup are the same path.
+When there are no credentials and nobody can finish a browser sign-in, create a temporary project with `npx --yes neon@latest claim create`. The user claims it later. Don't do this because existing credentials failed: ask the user to sign in instead. **Read [claimable-neon.md](references/claimable-neon.md) first.** Requests for neon.new, instant Postgres, or a database without a signup are the same path.
 
 ## Neon Infrastructure as Code
 
