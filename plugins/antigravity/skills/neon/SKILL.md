@@ -44,7 +44,7 @@ Functions, Object Storage, AI Gateway, and Realtime need a project in `aws-us-ea
 
 Use these defaults unless the user decides otherwise.
 
-**Backend: Neon Functions.** They run in the same availability zone as the database, so the median query round trip is under 2 ms over a pooled connection. They deploy with each Neon branch and give web, mobile, and agent clients one API. Put database queries, calls that need a secret, webhooks, and scheduled jobs there.
+**Backend: Neon Functions.** They run in the same availability zone as the database, so the median query round trip is under 2 ms over a pooled connection. They deploy with each Neon branch and give web, mobile, and agent clients one API. Put database queries, calls that need a secret, webhooks, and scheduled jobs there. Keep database credentials and API keys in server code, never in a browser bundle.
 
 **Frontend: any host.** Vercel is a good default, and the Vercel Marketplace can set up Neon. For a small app, or one built with TanStack Start, a Function can serve the frontend too. Neon has no built-in CDN, so put one such as Cloudflare in front when traffic grows.
 
@@ -89,6 +89,7 @@ Then look for an account without printing secrets. You have one when `NEON_API_K
 
 - **Account found:** reuse it. Don't open a browser.
 - **A person can sign in:** they run `neon login`. Never start a browser login in an unattended run.
+- **The user has a Neon API key:** they set it as `NEON_API_KEY` in the session's environment. Never ask them to paste it into the chat.
 - **Neither:** see [Starting without a Neon account](#starting-without-a-neon-account).
 
 ### Set up agent tooling and link the project
