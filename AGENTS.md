@@ -313,26 +313,22 @@ Shared pipeline shape (all three repos):
 
 ### Skill evals
 
-`.github/workflows/skill-evals.yml` (commit status **Skill evals**, this repo only) runs for every pull request to `main` and passes at once when `skills/` is unchanged. Otherwise coding agents get the skills from the merge commit in [Gauge](https://withgauge.com) and work on two kinds of prompts:
+`.github/workflows/skill-evals.yml` (commit status **Skill evals**, this repo only) runs for every pull request to `main` and passes at once when `skills/` is unchanged. Otherwise coding agents work on the same tasks with the skills from the pull request and with those on `main`, and the pull request gets one result:
 
-- **Features:** build an app. Checked for Adoption, Correctness, and Deployed.
-- **Skill loading:** the first two minutes of a request, checked for which skills the agent opens. The cases are in [`evals/skill-triggers.json`](evals/skill-triggers.json).
+| Result | Meaning | Status |
+| --- | --- | --- |
+| Better | Agents succeed at tasks where they fail with the skills on `main`, and no task got worse | Passes |
+| Same | No confirmed difference | Passes |
+| Worse | Agents fail at one or more tasks where they succeed with the skills on `main` | Fails |
 
-The check fails when a prompt gets worse, meaning one of its checks:
-
-1. fails in the first session,
-2. fails in up to three more sessions, and
-3. passes in at least two of three sessions with the skills from `main`.
-
-It also fails when a prompt could not be tested or compared.
+The percentage is the share of all tasks that changed. A single failure can be chance, so a change counts only after repeated attempts confirm it.
 
 - `skill-evals-request.yml` runs from the pull request and only triggers the check. The check runs the workflow and script on `main`, so changes to them take effect after they merge.
-- To rerun, open Details on the status. A rerun reuses finished sessions for the same skills, so it retries only untested prompts and cannot clear a "Worse" result.
+- The tasks run in a separate service. The workflow identifies itself with its GitHub OIDC token, which the service accepts only from this workflow on `main`, so there is no secret to store here.
+- When the check could not run, rerun the job linked in the comment. A rerun keeps finished work and cannot clear a "Worse" result.
 - Drafts are not tested until they are ready for review. A pull request from a fork passes when it changes no skill. Otherwise it gets a comment and no status, because its skills are never tested.
-- To investigate, open the Gauge session IDs listed in the pull request comment.
-- When you add a skill or change a `description`, add or update its cases in `evals/skill-triggers.json`. `expect` lists every skill the agent must open (empty means no Neon skill), and `avoid` lists skills it must not open. `route.*` cases start in the parent `neon` skill. These cases catch a skill that is missing, renamed, or opened when it should not be. They rarely catch weaker wording: names, descriptions, and the `neon` skill back each other up, so agents still find the right skill when one of them is wrong. Cases are read from `main`, so new ones count after they merge. When you remove or rename a skill, update its cases in the same pull request: the check then skips the old ones, and `npm run validate:skills` fails until every case names an existing skill.
-- Gauge loads skills through the fork `neon-solutions/agent-skills`, because it often fails to read repositories in this organization. The fork needs no syncing: GitHub serves this repo's commits through it.
-- The feature prompts are Gauge evals tagged `skill-gate-template`, `scenario:<key in APPS>`, and `service:<key in SERVICES>`. Adding or removing one means changing `TEMPLATE_COUNT` in [`scripts/skill-evals.mjs`](scripts/skill-evals.mjs). `GAUGE_API_KEY` is a secret of the `skill-evals` environment, which only `main` can use. It gives access to the whole Gauge organization, so never expose it to a workflow that runs from a branch.
+- When you add, rename, or remove a skill, or change when agents should use it, say so in the pull request description. A maintainer then updates the tasks.
+- The result links to details that only Neon maintainers can open. Don't copy them into this repo, and don't print more than the result in the workflow log.
 
 **When you change CI/CD here** — workflow triggers, install hardening, `skills-ref` pinning, Dependabot config, or shared validate/link-check scripts — **apply the same change to [neondatabase/neon-for-agent-platforms](https://github.com/neondatabase/neon-for-agent-platforms) and [neondatabase/postgres-skills](https://github.com/neondatabase/postgres-skills)**, preserving each repo's intentional differences (this repo's plugin validation and `plugins/**` path filter).
 
