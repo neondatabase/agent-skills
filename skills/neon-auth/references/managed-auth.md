@@ -27,7 +27,7 @@ SMS is separate: the Phone Number plugin needs an application `send.otp` webhook
 
 Keep an existing `SupabaseAuthAdapter()` caller on that API (`signInWithPassword`, `signInWithOAuth`). Do not mix those methods into default Better Auth examples. Migrating from Supabase Auth: [supabase-auth.md](supabase-auth.md).
 
-The Managed client is Better Auth methods through Neon's wrapper. It is not interchangeable with bare `better-auth/client` while Auth is managed: the wrapper rejects extra plugins and implements Neon OAuth verifier / iframe popup / JWT extraction.
+The Managed client is Better Auth methods through Neon's wrapper. It is not interchangeable with bare `better-auth/client` while Auth is managed: the wrapper rejects extra plugins and implements Neon OAuth verifier / iframe popup / JWT extraction. After OAuth, the app URL carries `neon_auth_session_verifier`. Leave it for the SDK, and keep the callback route and middleware.
 
 ## Environment
 
@@ -215,17 +215,6 @@ import { defineConfig } from "@neon/config/v1";
 export default defineConfig({ auth: true, dataApi: true });
 ```
 
-Existing external IdP:
-
-```typescript
-import { defineConfig } from "@neon/config/v1";
-
-export default defineConfig({
-  dataApi: {
-    authProvider: "external",
-    jwksUrl: "https://your-idp/.well-known/jwks.json",
-  },
-});
-```
+For an existing external IdP, see [data-api.md](https://neon.com/docs/ai/skills/neon/references/data-api.md).
 
 Do not enable Auth merely to satisfy a `dataApi` type error in an app that never needed the Data API. External JWKS on a Claimable project is accepted only after claim. Combined SDK `createClient({ dataApi: { url, getToken } })` is a query client without `.auth`; confirm the installed `@neon/neon-js` docs before introducing it.

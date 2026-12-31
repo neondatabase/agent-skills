@@ -31,7 +31,7 @@ Use it for LLM calls and text embeddings in apps and agents on Neon. Keep workin
 
 Needs a project in `aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, or `aws-ap-southeast-1`. A project can't change regions.
 
-A request needs a payment card and [prepaid credits](https://neon.com/docs/ai-gateway/prepaid-credits.md), on every plan including Free. **On a `403`, read [troubleshooting.md](references/troubleshooting.md).** The response says why, and the fix is rarely a plan upgrade.
+A request needs [prepaid credits](https://neon.com/docs/ai-gateway/prepaid-credits.md), on every plan. On Free, add a payment card to buy them; the plan stays Free. **On a `403`, read [troubleshooting.md](references/troubleshooting.md).** The response says why, and the fix is rarely a plan upgrade.
 
 ## Setup
 
@@ -88,8 +88,8 @@ Neon injects two variables into deployed Functions, and an env pull writes them 
 | SDK | Base URL | Use it for |
 | --- | --- | --- |
 | `@neon/ai-sdk-provider`, Mastra | None, they read the variables | Default for new code |
-| OpenAI SDK, chat completions | `${NEON_AI_GATEWAY_BASE_URL}/v1` | Every chat model in the catalog |
-| OpenAI SDK, Responses API | `${NEON_AI_GATEWAY_BASE_URL}/openai/v1` | Image generation, and models that list only `/openai/v1/responses` |
+| OpenAI SDK, chat completions | `${NEON_AI_GATEWAY_BASE_URL}/v1` | Most chat models. Check the model's `endpoints` |
+| OpenAI SDK, Responses API | `${NEON_AI_GATEWAY_BASE_URL}/openai/v1` | Images from OpenAI models, tool calls on newer GPT models, and models that list only `/openai/v1/responses` |
 | Anthropic SDK | `${NEON_AI_GATEWAY_BASE_URL}/anthropic` (the SDK adds `/v1/messages`) | Extended thinking, prompt caching |
 | google-genai | `${NEON_AI_GATEWAY_BASE_URL}/gemini` (the SDK adds `/v1beta/models/...`) | Native Gemini features |
 
@@ -134,7 +134,7 @@ For a full agent on a Neon Function with streaming, tools, and saved messages, s
 
 ### Images
 
-Images come from a tool on a chat model, and `generateImage()` doesn't work with the gateway. **Before you generate images, read [image-generation.md](references/image-generation.md).**
+`generateImage()` doesn't work with the gateway. **Before you generate images, read [image-generation.md](references/image-generation.md).**
 
 ### Embeddings
 

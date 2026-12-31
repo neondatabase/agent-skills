@@ -4,7 +4,7 @@ The gateway decides per request whether the organization can use a model. Read t
 
 | `unavailable_reason` | Meaning | Fix |
 | --- | --- | --- |
-| `paid_plan_required` | The organization has no payment card and no AI Gateway credits | Add a card and buy credits on the **Billing** page (`recovery_url` opens it). Despite the name, the plan doesn't have to change, and Free stays Free |
+| `paid_plan_required` | The organization has no payment card and no AI Gateway credits | Add a card and buy credits on the **Billing** page (`recovery_url` opens it). Despite the name, Free stays Free. An organization billed through a marketplace can't buy credits: follow the fix on the branch's AI Gateway page |
 | `billing_country_required` | The organization needs a billing address | An admin enters it on the **Billing** page. On Free without a card, use **Billing > AI Gateway credits > Add a card**. Trial, sponsored, and marketplace-billed organizations contact Neon Support with their organization ID |
 | `region_restricted` | The model isn't available in the billing country | Offer another enabled model that fits the request. More credits don't help |
 

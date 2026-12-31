@@ -33,7 +33,7 @@ Open the skill before you write code for its service. If a skill is missing or o
 | Data that updates live in a UI or agent, optimistic mutations | Realtime (beta) | `neon-realtime` |
 | LLM calls, embeddings | AI Gateway | `neon-ai-gateway` |
 | Frontend | Vercel or another host, or a Function for small and server-rendered apps | `neon-functions` |
-| Migrating from `supabase-js` or PostgREST, or querying from the browser when the app can't have a backend | Data API | None. Read [data-api.md](references/data-api.md) |
+| Keeping existing `supabase-js` or PostgREST queries, or querying from the browser when the app can't have a backend | Data API | None. Read [data-api.md](references/data-api.md) |
 | A platform that provisions Neon projects for its users, apps, or agents | All services, through the Neon Agent Plan | `neon-postgres-agent-platforms` |
 
 ### Region availability
@@ -60,6 +60,8 @@ Inspect the repo first.
 2. Use Neon for what's missing or what the user wants to migrate. Leave other services in place, also when only Postgres moves. Before you switch a connection, check what depends on PostgREST, RLS policies, or the old schema.
 3. Provision only what's needed, with `neon.ts` and `neon deploy`. If the project uses IP Allow or Private Networking, or you're about to turn one on, read [network-controls.md](references/network-controls.md) first, because some services stop working.
 4. Verify the affected flows, such as queries, sign-in, uploads, or API calls.
+
+Neon has no built-in key-value store or message queue. Keep any Redis or queue the app already uses, and add one only when the workload needs shared state or durable delivery.
 
 Preserve a supplied `DATABASE_URL` or `AWS_*` value unless the user asks to switch: pass `--no-env-pull` to `neon link` and `neon checkout`, and don't run `neon init`, which has no such flag. For schema work on that connection, skip provisioning. If existing Neon credentials fail, stop and ask the user to sign in. Never substitute a Claimable project.
 

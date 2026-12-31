@@ -1,9 +1,9 @@
 # Generate images
 
-Images come from the OpenAI Responses `image_generation` tool, on a model with `features.image_generation`. The gateway has no image model endpoint, so the AI SDK's `generateImage()` throws `NoSuchModelError`.
+Pick a model with `features.image_generation`. OpenAI models generate images through the Responses `image_generation` tool, shown here. Gemini image models return the image themselves: follow the [image generation docs](https://neon.com/docs/ai-gateway/recipes/image-generation.md). The gateway has no image model endpoint, so the AI SDK's `generateImage()` throws `NoSuchModelError`.
 
 - **Always stream.** A non-streaming response whose image is over 655,360 bytes fails with `400: The response content length cannot be greater than 655360 bytes long`, and most images are larger than that. Use `streamText`, never `generateText`, when the image tool is attached. With the plain OpenAI SDK, pass `stream: true` to `client.responses.create()`.
-- **Leave `model` off the image tool** with `@neon/ai-sdk-provider`, which picks an image model the gateway supports. With the plain OpenAI SDK, set the image model named in the [image generation docs](https://neon.com/docs/ai-gateway/recipes/image-generation.md).
+- **Leave `model` off the image tool** with `@neon/ai-sdk-provider`, which picks an image model the gateway supports. With the plain OpenAI SDK, set the image model named in those docs.
 
 ```typescript
 import { neon } from "@neon/ai-sdk-provider";

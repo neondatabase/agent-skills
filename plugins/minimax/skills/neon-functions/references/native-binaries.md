@@ -128,9 +128,9 @@ export default defineConfig({
 
 `esbuild` must be a dependency of your project. The map needs `index.mjs` or `index.js` at the root.
 
-Pros: the build lives in `neon.ts`, so `neon deploy` and `neon dev` always build the same thing; any file from anywhere can go in the archive.
+Pros: the build lives in `neon.ts`, so `neon deploy` and `neon dev` always build the same thing; any data file from anywhere can go in the archive.
 
-Cons: no architecture check; `externalPackages` cannot be combined with it, so an npm addon has to be copied into the map by hand, with its `node_modules/` layout.
+Cons: can't ship an executable, because the map has no execute bit; no architecture check; `externalPackages` cannot be combined with it, so an npm addon has to be copied into the map by hand, with its `node_modules/` layout.
 
 ## Standalone executables
 
@@ -161,7 +161,7 @@ A linux-arm64 binary can't run on your machine under `neon dev`. Point it at a l
 FFMPEG_PATH="$(command -v ffmpeg)" neon dev
 ```
 
-The binary must be statically linked, or its shared libraries must exist in the runtime image. If starting it fails with `EACCES`, the execute bit was missing at deploy time: set it and deploy again.
+The binary must be statically linked, or its shared libraries must exist in the runtime image. If starting it fails with `EACCES`, the execute bit was missing at deploy time: set it and deploy again. If it still fails, update the CLI with `npm i -g neon@latest`.
 
 ## Size limits
 

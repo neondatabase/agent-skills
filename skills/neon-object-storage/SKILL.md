@@ -24,7 +24,7 @@ Neon Object Storage is S3-compatible file storage built into your Neon project. 
 
 ## When to Use
 
-Use it for uploads, avatars, documents, and generated files when the app has no object store yet. There's no second account or key, and each branch gets its own copy of the files, so previews can't touch production. Any S3 SDK works. HTML, JavaScript, and CSS that ship with the app belong with the app, not in a bucket.
+Use it for uploads, avatars, documents, and generated files when the app has no object store yet. There's no second account or key, and each branch gets its own copy of the files, so previews can't touch production. Any S3 SDK works. Bundle HTML, JavaScript, and CSS that ship with the app.
 
 ## Availability
 

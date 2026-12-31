@@ -59,7 +59,7 @@ Driver notes:
 
 - On Vercel, use `node-postgres` (`npm install pg`) with Vercel Fluid compute and `import { attachDatabasePool } from "@vercel/functions";`
 - On Cloudflare, use `node-postgres` with Cloudflare Hyperdrive
-- On Neon Functions, create a small `node-postgres` (`pg`) pool at module scope to reuse it across requests. Immediately call `attachDatabasePool(pool)` from `@neon/functions` to handle idle disconnects.
+- On Neon Functions, use `node-postgres` as the `neon-functions` skill shows
 - For other serverless and edge environments (such as Netlify), use the [`@neondatabase/serverless` driver](https://neon.com/docs/serverless/serverless-driver.md) with HTTP for one-shot queries or WebSocket for transactions.
 
 ### 4. Set up the schema
