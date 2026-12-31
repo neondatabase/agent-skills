@@ -24,7 +24,7 @@ Neon Object Storage is S3-compatible file storage built into your Neon project. 
 
 ## When to Use
 
-Use it for uploads, avatars, documents, and generated files when the app has no object store yet. There's no second account or key, and each branch gets its own copy of the files, so previews can't touch production. Any S3 SDK works. Bundle HTML, JavaScript, and CSS that ship with the app.
+Use it for uploads, avatars, documents, and generated files when the app has no object store yet. There's no second account or key, and each branch gets its own copy of the files, so previews can't touch production. Any S3 SDK works. Bundle HTML, JavaScript, and CSS with the app itself.
 
 ## Availability
 
@@ -34,7 +34,7 @@ Needs a project in `aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, or `aws
 
 Store each object's key, not its bytes, in the Postgres row that references it. Manage uploads, access control, and delivery in a Neon Function.
 
-- **Direct browser uploads.** In the Function, authorize the upload and generate a key such as `uploads/<verified-user-id>/<uuid>` outside the application's asset paths. Issue a short-lived presigned URL for that key. The browser uploads directly to Object Storage using the upload instructions returned by `files.signedUploadUrl()`. Use a [Function Trigger](#processing-uploaded-files) for follow-up work.
+- **Direct browser uploads.** In the Function, authorize the upload and generate a key such as `uploads/<verified-user-id>/<uuid>` outside the application's asset paths. Issue a short-lived presigned URL for that key. The browser uploads directly to Object Storage using the upload instructions returned by `files.signedUploadUrl()`. Use a [Function Trigger](#processing-uploaded-files) for follow-up work. If the app has no login, ask the user who may upload before you open uploads to everyone, and limit size and file type.
 - **Private files.** Authorize the caller for the requested object. Issue a short-lived presigned URL for a direct download, or stream the object through a Function when the app needs to check access on every request or control response headers.
 - **Public assets.** Anyone can read an object in a `public_read` bucket at `${AWS_ENDPOINT_URL_S3}/<bucket>/<object-key>` (see [Environment Variables](#environment-variables)). For frequently requested files, use the production branch's endpoint as the origin for a CDN such as Cloudflare. Read preview assets from their own branch endpoints to keep caches separate.
 - **Application pages.** A public bucket can serve a small page, such as Swagger UI, Mastra Studio, or an OAuth verification page, directly at an explicit path such as `/index.html`. Buckets have no website mode (`PutBucketWebsite` returns `501 Not Implemented`), SPA fallback, custom domain, or built-in CDN.

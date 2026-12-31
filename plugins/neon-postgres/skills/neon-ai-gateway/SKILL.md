@@ -131,7 +131,7 @@ const { text } = await generateText({
 });
 ```
 
-For a full agent on a Neon Function with streaming, tools, and saved messages, see the `neon-functions` skill's [ai-sdk.md](https://neon.com/docs/ai/skills/neon-functions/references/ai-sdk.md).
+For a full agent on a Neon Function with streaming and tools, see the `neon-functions` skill's [ai-sdk.md](https://neon.com/docs/ai/skills/neon-functions/references/ai-sdk.md).
 
 ### Images
 

@@ -6,8 +6,8 @@ The Data API is a PostgREST-compatible REST API over Lakebase Postgres. Browsers
 
 Default to Neon Functions for backend logic. Use the Data API when:
 
-- **The app is migrating from `supabase-js` or PostgREST** and should keep its existing queries.
-- **The app can't have a backend**, such as a static site in a project where Neon Functions isn't available.
+- **The app already uses `supabase-js` or PostgREST** and the user wants to keep those queries.
+- **The app can't use a Function**, such as a static site in a project where Neon Functions isn't available.
 
 Using Supabase only for Auth or Storage isn't a reason to enable it. The Data API doesn't support Postgres 19, IP Allow, or Private Networking.
 

@@ -8,7 +8,7 @@ description: >-
   DATABASE_URL, SQL, schema, inspect, or search. New backends, Auth, files,
   Functions, and LLM calls go to the parent `neon` skill. Live queries,
   reactive UIs, and realtime data go to `neon-realtime`. Also use for
-  "@neondatabase/serverless", "@neon/neon-js", "neon inspect db", "neon
+  "@neondatabase/serverless", "@neon/neon-js", "slow queries", "neon inspect db", "neon
   postgres computes", "Neon branch", "schema-only branch", "reset branch",
   "branch per PR", "least-privilege role", "CREATE ROLE", high database bills,
   network transfer or egress, Free plan limits or compute suspended over quota
@@ -100,7 +100,7 @@ Use `neon inspect db <check>` or the MCP tool `inspect_database` before you writ
 | Is logical replication healthy?                | `replication-slots`, `subscriptions` |
 
 1. Reproduce the symptom and note its time window.
-2. Run the smallest check that fits.
+2. Run the smallest check that fits on the branch with the problem, usually production: `neon inspect db outliers --branch <branch>`. Without `--branch`, it checks the branch you're working on.
 3. Find the specific query before you change the schema or the compute.
 4. For rewriting queries, choosing indexes, or changing the schema, use the [`postgres-best-practices`](https://github.com/neondatabase/postgres-skills/tree/main/skills/postgres-best-practices) skill and bring the results along.
 5. Run the same check and workload again to confirm the change.

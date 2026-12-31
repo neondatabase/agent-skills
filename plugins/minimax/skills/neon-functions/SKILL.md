@@ -38,13 +38,13 @@ One Function can serve an entire app with multiple routes, middleware, and modul
 - **Existing apps.** Keep working routes and the current auth provider. New endpoints, webhooks, and jobs go on a Function that the app calls.
 - **Client-only apps.** Resolve the Function URL for each build's target branch, including previews. Call it directly with a short-lived user token and configure CORS for the app's origin.
 - **Database access.** Query Postgres from the Function.
-- **Frontend.** It can stay on Vercel or another host and call the Function. A Function can also serve it when the framework's build has a Fetch-compatible server handler, as TanStack Start's does. Read [static-assets.md](references/static-assets.md). Next.js needs a host that runs its server.
+- **Frontend.** It can stay on Vercel or another host and call the Function. A Function can also serve a static build, such as a Vite app, or a framework with a Fetch-compatible server handler, such as TanStack Start. Read [static-assets.md](references/static-assets.md). Next.js needs a host that runs its server.
 
 ## Secure every Function
 
 A Function's URL is public. Never deploy one that reads or changes private data without checking the caller:
 
-- **Users:** verify the JWT, then check that this user may access the row.
+- **Users:** verify the JWT, then check that this user may access the row. **Before you write a route for signed-in users, read [agent-backend.md](references/agent-backend.md)** for tokens, JWT verification, and CORS. It applies to every API.
 - **Servers:** check a shared secret or API key. Never send it to a browser.
 - **Webhooks:** verify the provider's signature.
 - **Function Triggers:** use `parseTriggerDelivery`.
@@ -126,7 +126,18 @@ neon deploy --env <file>    # deploys everything in neon.ts; Function secrets ar
 
 To deploy one Function without applying `neon.ts`, run `neon functions deploy <slug> --src src/index.ts`. Its `--env` takes `KEY=VALUE`, not a file.
 
-After a deploy, get the URL with `neon functions get <slug>` (`invocation_url`), call the changed route, and give the user the URL. Each branch has its own deployment and URL.
+After a deploy, get the URL with `neon functions get <slug>` (`invocation_url`), call the changed route, and give the user the URL.
+
+### Release to production
+
+Each branch has its own deployment and URL. Pushing to git or deploying the frontend doesn't deploy a Function, so release it before the frontend that calls it:
+
+```bash
+neon config plan --branch <production-branch>
+neon deploy --branch <production-branch> --env <production-env-file> --no-env-pull
+```
+
+Register webhooks with the production URL, and tell the user if you haven't released yet.
 
 ### Native binaries and custom builds
 

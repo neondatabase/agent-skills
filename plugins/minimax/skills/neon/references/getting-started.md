@@ -1,6 +1,6 @@
 # Setup commands without prompts
 
-`neon <command> --help` lists every flag.
+`neon <command> --help` lists every flag. Get IDs with `neon orgs list` and `neon projects list --org-id <org-id>`. If there are several organizations, ask the user which one to use.
 
 ## Agent tooling and project in one step
 

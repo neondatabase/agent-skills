@@ -207,7 +207,7 @@ Leave an existing app on `@neondatabase/auth-ui` alone rather than migrating it 
 
 The default client's `getAnonymousToken()` returns a Neon anonymous token for the Data API. It isn't Better Auth's anonymous sign-in (`signIn.anonymous`), and `SupabaseAuthAdapter()` doesn't have it. `anonymousTokenClient()` is an SDK internal: don't call it.
 
-Only when the app keeps existing PostgREST or `supabase-js` queries, or can't have a backend:
+Only when the app keeps existing PostgREST or `supabase-js` queries, or can't use a Function:
 
 ```typescript
 import { defineConfig } from "@neon/config/v1";

@@ -33,7 +33,7 @@ Open the skill before you write code for its service. If a skill is missing or o
 | Data that updates live in a UI or agent, optimistic mutations | Realtime (beta) | `neon-realtime` |
 | LLM calls, embeddings | AI Gateway | `neon-ai-gateway` |
 | Frontend | Vercel or another host, or a Function for small and server-rendered apps | `neon-functions` |
-| Keeping existing `supabase-js` or PostgREST queries, or querying from the browser when the app can't have a backend | Data API | None. Read [data-api.md](references/data-api.md) |
+| Keeping existing `supabase-js` or PostgREST queries, or querying from the browser when the app can't use a Function | Data API | None. Read [data-api.md](references/data-api.md) |
 | A platform that provisions Neon projects for its users, apps, or agents | All services, through the Neon Agent Plan | `neon-postgres-agent-platforms` |
 
 ### Region availability
@@ -44,7 +44,7 @@ Functions, Object Storage, AI Gateway, and Realtime need a project in `aws-us-ea
 
 Use these defaults unless the user decides otherwise.
 
-**Backend: Neon Functions.** They run in the same availability zone as the database, so the median query round trip is under 2 ms over a pooled connection. They deploy with each Neon branch and give web, mobile, and agent clients one API. Put database queries, calls that need a secret, webhooks, and scheduled jobs there. Keep database credentials and API keys in server code, never in a browser bundle.
+**Backend: Neon Functions.** They run in the same availability zone as the database, so the median query round trip is under 2 ms over a pooled connection. Each Neon branch has its own deployment and URL, and web, mobile, and agent clients share one API. Put database queries, calls that need a secret, webhooks, and scheduled jobs there. Keep database credentials and API keys in server code, never in a browser bundle.
 
 **Frontend: any host.** Vercel is a good default, and the Vercel Marketplace can set up Neon. For a small app, or one built with TanStack Start, a Function can serve the frontend too. Neon has no built-in CDN, so put one such as Cloudflare in front when traffic grows.
 
@@ -60,6 +60,8 @@ Inspect the repo first.
 2. Use Neon for what's missing or what the user wants to migrate. Leave other services in place, also when only Postgres moves. Before you switch a connection, check what depends on PostgREST, RLS policies, or the old schema.
 3. Provision only what's needed, with `neon.ts` and `neon deploy`. If the project uses IP Allow or Private Networking, or you're about to turn one on, read [network-controls.md](references/network-controls.md) first, because some services stop working.
 4. Verify the affected flows, such as queries, sign-in, uploads, or API calls.
+
+**Moving a Supabase app:** ask which services move, then map them. Database: [migration guide](https://neon.com/docs/import/migrate-from-supabase.md). Edge Functions: Functions. Storage: Object Storage. Login: `neon-auth`, only if it moves too. Replace `supabase-js` queries with Function routes, or keep them with the [Data API](references/data-api.md) if the user prefers that.
 
 Neon has no built-in key-value store or message queue. Keep any Redis or queue the app already uses, and add one only when the workload needs shared state or durable delivery.
 
