@@ -12,7 +12,7 @@ Before you run a command here with `-y` or `--yes`, a global install, or a confi
 
 1. Install the CLI: `npm i -g neon@latest`
 2. If `neon claim --help` does not list `create`, skip to [If neon claim is missing](#if-neon-claim-is-missing).
-3. Write a `neon.ts` that declares the services you need, or skip the file and pass `--service` on create. Postgres is always requested. Request Auth when login is needed. Request `data-api` only for PostgREST / Supabase database-client compatibility.
+3. Write a `neon.ts` that declares the services you need, or skip the file and pass `--service` on create. Postgres is always requested. Request Auth when login is needed. Request `data-api` only for existing PostgREST or `supabase-js` queries, or for an app that can't have a backend.
 4. Create the project: `neon claim create --env-pull` (add `--service auth` if there is no `neon.ts` and login is requested)
 5. If create did not write env, pull it: `neon env pull`
 6. Use the `neon-postgres` skill for connections, schemas, and queries. Install it if it is missing: `neon skills -s neon-postgres`
@@ -34,7 +34,7 @@ export default defineConfig({
 });
 ```
 
-`claim create --service` accepts `postgres`, `auth`, `data-api`, `functions`, `object-storage`, `ai-gateway`, and `realtime`. Compatibility-only:
+`claim create --service` accepts `postgres`, `auth`, `data-api`, `functions`, `object-storage`, `ai-gateway`, and `realtime`. With the Data API:
 
 ```bash
 neon claim create --service auth --service data-api --env-pull
@@ -58,7 +58,7 @@ Continuing to Neon starts a transfer with a new 15-minute window and leaves the 
 
 When `reconciled` is true, the pre-claim `DATABASE_URL` no longer works. Auth and Data API URLs stay if they were granted. The human signs in with `neon auth`. Then the agent runs `neon link` and `neon env pull` to write the new `DATABASE_URL`. `neon link` discovers the project after that sign-in.
 
-Auth stays off unless requested at create or enabled later. Request the Data API only for PostgREST / Supabase database-client compatibility. On the unclaimed project, `neon.ts` plus `neon deploy` enables requested services. After claim, the same config talks to Neon directly. An external JWKS is only accepted after claim. Data API with the default auth provider requires Auth.
+Auth stays off unless requested at create or enabled later. Request the Data API only for existing PostgREST or `supabase-js` queries, or for an app that can't have a backend. On the unclaimed project, `neon.ts` plus `neon deploy` enables requested services. After claim, the same config talks to Neon directly. An external JWKS is only accepted after claim. Data API with the default auth provider requires Auth.
 
 ```bash
 neon deploy

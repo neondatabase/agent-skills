@@ -123,7 +123,7 @@ neon checkout add-search --create      # new branch; also pulls its variables in
 neon diff                              # schema changes against the parent, before you commit
 ```
 
-Run `neon checkout` yourself between tasks. With a `neon.ts`, add `--env <file>` so that a new branch gets its services and Function secrets. To keep secrets off disk, pass `--no-env-pull` and start the app with `neon-env run -- <cmd>`. **Before you do either, read [branch-first.md](references/branch-first.md).**
+Run `neon checkout <branch>` yourself between tasks. With a `neon.ts`, add `--env <file>` so that a new branch gets its services and Function secrets. To keep secrets off disk, pass `--no-env-pull` and start the app with `neon-env run -- <cmd>`. **Before you do either, read [branch-first.md](references/branch-first.md).**
 
 ## Observability
 
