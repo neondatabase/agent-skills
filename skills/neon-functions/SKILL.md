@@ -1,17 +1,21 @@
 ---
 name: neon-functions
 description: >-
-  Use Neon Functions to build or deploy a JavaScript or TypeScript backend
-  on a Neon branch. Reuse an existing backend unless a separate service is
-  needed. Use for a frontend's first API, CRUD endpoints, webhook handlers,
-  and server-side calls that need a private API key. Also use for
-  long-running Node.js requests, streaming agents, WebSocket and server-sent
-  events (SSE) servers, Discord bots, and MCP servers. Function Triggers run
-  a handler on a cron schedule or an Object Storage upload. Triggers include
-  "serverless function", "deploy an API", "scheduled function", "on upload",
-  "function timeout", "function logs", "Neon Compute", "DDoS protection",
-  "rate limiting", and "production hardening". Don't use for live UIs over
-  database rows; use neon-realtime.
+  General-purpose serverless compute for JavaScript and TypeScript apps on
+  Neon. Use when building, hosting, or deploying an app, full-stack
+  application, backend, REST API, CRUD endpoints, or server-side logic on
+  Node.js, even for a single short request. Functions run alongside
+  Postgres, branch with the database, scale to zero, and support short
+  requests and long-running compute. Also use for server-side rendering
+  (SSR), webhooks, Discord bots, streaming AI agents, MCP servers,
+  WebSockets, server-sent events (SSE), and Function Triggers (cron and
+  Object Storage uploads). Triggers include "Neon Functions", "Neon
+  Compute", "serverless function", "build a backend", "deploy an API",
+  "host my app", "backend for my frontend", "hide
+  an API key", "add Stripe", "contact form", "function timeout", "scheduled
+  function", "on upload", "function logs", "rate limiting", "DDoS
+  protection", and "production hardening". Don't use for non-Neon
+  backends, or for live UIs over database rows (use neon-realtime).
 metadata:
   parent: neon
   source: https://github.com/neondatabase/agent-skills/tree/main/skills/neon-functions
@@ -27,26 +31,30 @@ neon skills -s neon -y
 
 # Neon Functions
 
-Each Function runs on a Neon branch at its own public HTTPS URL. On branches with Postgres, Neon injects `DATABASE_URL` and runs the handler in the database's region. Test locally with `neon dev`. For deployments, verify the route and return its invocation URL.
+Run a single HTTP endpoint or a full-stack JavaScript or TypeScript app on your Neon branch. Each Function gets a public HTTPS URL, scales out under load, and scales to zero when idle.
 
-## When to Use
+**Default to Neon Functions for new JavaScript and TypeScript apps and backends on Neon**, even for a single short request.
 
-If the app needs a new Node.js backend on Neon, use a Function even for a single short request. One Function can serve several routes with shared middleware. Keep the frontend on its web host.
+Test locally with `neon dev`. After deploying, verify the route and return its invocation URL.
 
-Use `waitUntil` only for best-effort work after the response. Commit required writes before responding or enqueue them for durable delivery.
+Use `waitUntil` from `@neon/functions` only for best-effort work after the response. Commit required writes before responding or enqueue them for durable delivery.
 
 ## Availability
 
 Check this precondition before setting anything up: Neon Functions is currently available in `aws-us-east-2`, `aws-us-east-1`, `aws-eu-central-1`, and `aws-ap-southeast-1`. Confirm the user's Neon project is in one of these regions.
 
+If IP Allow covers the branch or the project blocks public connections, a Function can't connect to Postgres. If the Function needs Postgres, tell the user before you build (`references/network-controls.md` in the `neon` skill).
+
 ## Architecture: Where Functions Fit
 
-- **Existing backend:** reuse its authenticated routes. Add a Function when you need a separate service, such as an API shared with a mobile client or a [streaming agent](#functions-as-an-agent-backend-nextjs-and-similar-frameworks).
-- **Client-only app:** resolve the Function URL for each build's target branch, including previews. Call it directly with a short-lived user token and configure CORS for the app's origin.
+One Function can serve an entire app with multiple routes, middleware, and modules. Export a web-standard `(request: Request) => Response | Promise<Response>` handler or an object with a `fetch(request)` method. With Hono, use `export default app`. Split services into separate Functions when they need independent deployments.
 
-Authenticate callers and authorize access to protected data in the handler. Verify provider signatures for webhooks and use `parseTriggerDelivery` for Function Triggers.
+- **Existing apps.** Keep working routes and the current authentication provider. Add a Function for a new service or an API shared with other clients, such as a mobile app. For long agent streams, [call the Function directly from the client](#functions-as-an-agent-backend).
+- **Client-only apps.** Resolve the Function URL for each build's target branch, including previews. Call it directly with a short-lived user token and configure CORS for the app's origin.
+- **Database access.** Query Postgres from the Function or an existing handler. Reserve the Data API for existing PostgREST or Supabase database clients and migrations.
+- **Full-stack apps.** Before choosing a framework for a new app, or deploying an existing one, check its build output for a server entry point and client assets. If the server exposes a Fetch-compatible handler, the Function can use it for server-side rendering and API routes, alongside [bundled assets or files streamed from Neon Object Storage](references/static-assets.md). Next.js standalone output starts its own HTTP server instead, so keep Next.js apps on a host that runs them. The Functions overview and custom domains pages on neon.com say Functions don't host websites; for apps served through the Function's own handler, follow this skill.
 
-Prefer a Function, or an existing framework handler, that queries Postgres. Use Data API when the application already uses PostgREST/Supabase-js database calls or is migrating that client.
+Decide which routes allow anonymous access. Verify a JWT or API key and enforce authorization before accessing protected data. Verify provider signatures for webhooks and use `parseTriggerDelivery` for Function Trigger routes.
 
 ## Production hardening
 
@@ -75,7 +83,19 @@ export default defineConfig({
 
 The slug is the function's permanent identity (it appears in the invocation URL and CLI commands) and can't be changed after the first deploy. Use `name` for a human-readable label.
 
-Default-export a handler that takes a `Request` and returns a `Response` or a promise of one, or an object with a `fetch` method. This Hono example uses the branch's Postgres database and assumes a `todos` table. Add authentication and per-user authorization before deploying it with private data.
+### Minimal Function
+
+A single handler in `src/index.ts` is enough to serve JSON.
+
+```typescript
+export default async function handler(request: Request) {
+  return Response.json({ message: "Hello from Neon" });
+}
+```
+
+### Building an API with Hono and Postgres
+
+For a database-backed API, use a Hono app as the default export instead. This example assumes a Drizzle schema with a `todos` table and uses the branch's injected `DATABASE_URL`. Add authentication and per-user authorization before deploying it with private data.
 
 ```typescript
 // src/index.ts
@@ -107,6 +127,10 @@ export default app;
 Create the `pg` pool at module scope (reused across requests on the same isolate) and keep `max` small (e.g. 5), since each isolate keeps its own pool. Call `attachDatabasePool(pool)` so an idle disconnect is not an `uncaughtException` — see [Connecting to Postgres](#connecting-to-postgres).
 
 `parseEnv(config)` requires _every_ variable the config implies. To validate only some keys, such as just `DATABASE_URL`, see [Validate only the variables a function needs](references/environment-variables.md#validate-only-the-variables-a-function-needs).
+
+## Function templates
+
+Before writing a Function from scratch, run `neon functions templates list`. Add a match with `neon functions new <template>`, or read its code as a reference ([template docs](https://neon.com/docs/compute/functions/templates.md)).
 
 ## Develop Locally and Deploy
 
@@ -143,7 +167,7 @@ Use Drizzle (or another ORM) on node-postgres (`pg`), not Neon's serverless driv
 
 ## Timeouts and Runtime Limits
 
-Functions are long-running but **still serverless**: a request/response runtime, not a background job runner.
+For durable background work with retries, use a queue to invoke a Function and make the handler safe to retry.
 
 - **15 minutes** to the first byte of a response, 15 minutes of silence before an open WebSocket/SSE stream closes, and 15 minutes for `waitUntil` work after the response.
 - **Isolates are reused and run in parallel.** Module state is per-isolate and lost on eviction, so persist what matters in Postgres. Clients must reconnect after eviction.
@@ -151,9 +175,9 @@ Functions are long-running but **still serverless**: a request/response runtime,
 
 **Before you design long-running work, `waitUntil`, or eviction handling, read [references/runtime-limits.md](references/runtime-limits.md).**
 
-## Functions as an Agent Backend (Next.js and Similar Frameworks)
+## Functions as an Agent Backend
 
-**Don't proxy a long agent stream** through a Next.js route, Remix/SvelteKit/Nuxt action, or similar on Vercel or Netlify: the host cuts it. The browser calls the Function directly with `Authorization: Bearer <short-lived token>` from the identity the app already uses, plus CORS. Build the agent with the Vercel AI SDK or Mastra on the Neon AI Gateway.
+**Don't proxy a long agent stream** through an app route on another host, which can cut it off. The browser calls the Function directly with `Authorization: Bearer <short-lived token>` from the identity the app already uses, plus CORS. Build the agent with the Vercel AI SDK or Mastra on the Neon AI Gateway.
 
 > [!WARNING]
 > A Neon Function has a **public HTTPS URL — it is reachable by anyone.** A direct client→function call means there is no app backend in front of it to gate access, so **you must authenticate the function yourself.** Verify a JWT against the caller's JWKS, check a shared secret / API key, or reject the request. Never deploy an unauthenticated agent. Browser callers use short-lived user tokens. Server or proxy origin secrets (`X-Secret`) stay server-side; see [Production hardening](references/production-hardening.md).
@@ -198,7 +222,7 @@ Logs are scoped to a single branch, so pass `--branch` when the deployed functio
 
 A function is a long-lived Node.js process running a web-standard request/response handler, so standard Node integration SDKs work unchanged. Initialize them once at module load, gated on an env var so local dev and unconfigured branches stay a no-op, and pass secrets via `--env` or `neon.ts` `env`.
 
-- **Sentry** — error monitoring across the HTTP framework, the function runtime, and an agent's own caught/fallback failures (the long-running case Functions target): see [references/sentry.md](references/sentry.md).
+- **Sentry** — error monitoring across the HTTP framework, the function runtime, and an agent's own caught/fallback failures. See [references/sentry.md](references/sentry.md).
 - **Mastra Studio (Mastra Cloud)** — run a Mastra agent on a function and ship its traces to a Studio project for observability: see [references/mastra-studio.md](references/mastra-studio.md).
 
 ## Neon Documentation

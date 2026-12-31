@@ -34,7 +34,7 @@ export default defineConfig({
 });
 ```
 
-`claim create --service` accepts `postgres`, `auth`, `data-api`, `functions`, `object-storage`, `ai-gateway`, and `realtime`. `init --services` accepts the same names except `postgres` (every branch has it). Selecting `data-api` on init also declares Auth. Compatibility-only:
+`claim create --service` accepts `postgres`, `auth`, `data-api`, `functions`, `object-storage`, `ai-gateway`, and `realtime`. Compatibility-only:
 
 ```bash
 neon claim create --service auth --service data-api --env-pull
