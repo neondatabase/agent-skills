@@ -103,8 +103,7 @@ import { parseEnv } from "@neon/env";
 import config from "./neon";
 
 const env = parseEnv(config); // every variable the config implies
-const { postgres } = parseEnv(config, ["DATABASE_URL"]); // only this one
-console.log(postgres.databaseUrl);
+const { postgres } = parseEnv(config, ["DATABASE_URL"]); // only this one, as postgres.databaseUrl
 ```
 
 ### Type-safe config: invalid setups don't compile

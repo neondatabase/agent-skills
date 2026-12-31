@@ -207,7 +207,7 @@ Leave an existing app on `@neondatabase/auth-ui` alone rather than migrating it 
 
 The default client's `getAnonymousToken()` returns a Neon anonymous token for the Data API. It isn't Better Auth's anonymous sign-in (`signIn.anonymous`), and `SupabaseAuthAdapter()` doesn't have it. `anonymousTokenClient()` is an SDK internal: don't call it.
 
-Only when the app already uses PostgREST or a Supabase database client:
+Only when the app keeps existing PostgREST or `supabase-js` queries, or can't have a backend:
 
 ```typescript
 import { defineConfig } from "@neon/config/v1";
@@ -215,6 +215,6 @@ import { defineConfig } from "@neon/config/v1";
 export default defineConfig({ auth: true, dataApi: true });
 ```
 
-For an existing external IdP, see [data-api.md](https://neon.com/docs/ai/skills/neon/references/data-api.md).
+For an existing external IdP, read `references/data-api.md` in the `neon` skill.
 
 Do not enable Auth merely to satisfy a `dataApi` type error in an app that never needed the Data API. External JWKS on a Claimable project is accepted only after claim. Combined SDK `createClient({ dataApi: { url, getToken } })` is a query client without `.auth`; confirm the installed `@neon/neon-js` docs before introducing it.

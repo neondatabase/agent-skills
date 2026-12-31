@@ -50,7 +50,7 @@ Use these defaults unless the user decides otherwise.
 
 **Next.js, or any framework on its own host,** renders pages, handles the browser session, and calls the Function with the user's token. In an existing app, leave working backend code in place and edit a route when the change belongs to it. New endpoints, webhooks, and jobs go on a Function.
 
-Authenticate every request in the Function: verify the user's JWT, an API key, or the webhook's signature.
+In the Function, check the caller on every route that isn't meant to be public: the user's JWT, an API key, the webhook's signature, or `parseTriggerDelivery` for a Function Trigger.
 
 ## Building with Neon
 
@@ -63,7 +63,7 @@ Inspect the repo first.
 
 Neon has no built-in key-value store or message queue. Keep any Redis or queue the app already uses, and add one only when the workload needs shared state or durable delivery.
 
-Preserve a supplied `DATABASE_URL` or `AWS_*` value unless the user asks to switch: pass `--no-env-pull` to `neon link` and `neon checkout`, and don't run `neon init`, which has no such flag. For schema work on that connection, skip provisioning. If existing Neon credentials fail, stop and ask the user to sign in. Never substitute a Claimable project.
+Preserve a supplied `DATABASE_URL` or `AWS_*` value unless the user asks to switch: pass `--no-env-pull` to `neon link`, `neon checkout`, and `neon deploy`, and don't run `neon init`, which has no such flag. Pull the variables you need with `neon env pull --service <service> --file <path>`. For schema work on that connection, skip provisioning. If existing Neon credentials fail, stop and ask the user to sign in. Never substitute a Claimable project.
 
 ## Neon Documentation
 
@@ -146,7 +146,7 @@ Use [`@neon/sdk`](https://www.npmjs.com/package/@neon/sdk) to manage projects, b
 | --- | --- | --- |
 | A Function's secret is gone after a deploy | An empty value uploads `""`, which deletes the live key | Pass `--env <file>` on every deploy, declare the secret with `required: true`, and never fall back to an empty string |
 | `neon.ts` changes don't reach a branch | Checking out an existing branch doesn't apply `neon.ts` | Run `neon config plan`, then `neon deploy --env <file>`. Add `--update-existing` only after you review the plan |
-| A supplied `DATABASE_URL` or `AWS_*` value was replaced | `init`, `link`, and `checkout` pull the branch's variables | Restore it, and pass `--no-env-pull` to `link` and `checkout`. `init` has no such flag |
+| A supplied `DATABASE_URL` or `AWS_*` value was replaced | `init`, `link`, `checkout`, and `deploy` pull the branch's variables | Restore it, and pass `--no-env-pull` to `link`, `checkout`, and `deploy`. `init` has no such flag |
 | AI Gateway variables are missing after `link` or `checkout` | Those commands skip a gateway that `neon.ts` doesn't declare | Declare `aiGateway` in `neon.ts`, or run `neon env pull` |
 | Functions can't reach Postgres, or Auth and Realtime requests fail | IP Allow covers the branch, or public connections are blocked | Read [network-controls.md](references/network-controls.md). Don't loosen the control |
 | A service can't be enabled | The project's region doesn't support it, or the project isn't claimed yet | Check [region availability](#region-availability), or [claim the project](references/claimable-neon.md) |

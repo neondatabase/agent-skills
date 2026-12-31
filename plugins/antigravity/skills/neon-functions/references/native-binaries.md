@@ -101,7 +101,7 @@ export default defineConfig({
     transcode: {
       name: "Transcode",
       source: "./src/transcode.ts",
-      bundler: async (fn) => {
+      bundler: async (fn: { source: string }) => {
         const out = await build({
           entryPoints: [fn.source],
           bundle: true,

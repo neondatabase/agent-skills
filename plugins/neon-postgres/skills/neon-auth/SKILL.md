@@ -111,4 +111,4 @@ OAuth provider redirect is `{NEON_AUTH_BASE_URL}/callback/{provider}` (the Auth 
 
 A Function accepts the login the app already has, so don't switch identity to call one. Verify the token as the `neon-functions` skill's [agent-backend.md](https://neon.com/docs/ai/skills/neon-functions/references/agent-backend.md) shows. A valid token is not permission to read another user's rows, and signing out doesn't revoke a JWT that was already issued.
 
-New apps query Postgres from Functions, not the Data API. For an app that needs the Data API, see [managed-auth.md](references/managed-auth.md#data-api-identity).
+Query Postgres from a Function by default. The Data API is for apps that keep existing PostgREST or `supabase-js` queries, or can't have a backend: see [managed-auth.md](references/managed-auth.md#data-api-identity).

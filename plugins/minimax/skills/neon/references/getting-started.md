@@ -40,5 +40,5 @@ neon bootstrap my-app --template <template> --agent <agent> -y
 
 `neon link` and `neon checkout` pull the branch's variables into the `envFiles` listed in `neon.ts`. Without that list, they write to `.env`, or to `.env.local` if there is no `.env`. To keep those files unchanged, pass `--no-env-pull`, then run `neon env pull --file <path>`.
 
-- **With `neon.ts`,** a pull includes only the services declared there, and fails if the branch is missing one.
+- **With `neon.ts`,** a pull includes only the services declared there. It names any that the branch doesn't have yet: run `neon deploy --env <file>` to add them.
 - **Without `neon.ts`,** `neon env pull` includes the AI Gateway credential on claimed projects. The pulls inside `link` and `checkout` don't.

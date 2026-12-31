@@ -66,7 +66,7 @@ export default defineConfig({
 neon deploy
 ```
 
-Change the cron string, bucket, or prefix and deploy again to reschedule. Starter: `neon bootstrap --template cron-job`.
+Change the cron string, bucket, or prefix and deploy again to reschedule. Starter: `neon bootstrap my-app --template cron-job --agent <agent> -y`.
 
 ## CLI
 

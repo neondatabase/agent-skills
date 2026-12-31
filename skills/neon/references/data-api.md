@@ -34,7 +34,7 @@ export default defineConfig({
 
 ## Security
 
-Anyone on the internet can call the Data API, and Postgres grants and row-level security (RLS) policies are the only authorization. One missing policy exposes a whole table. In a Function, only the queries you write are reachable, and the authorization checks sit next to them in code you can test. That's why we recommend Functions for backend logic.
+Anyone on the internet can call the Data API, and Postgres grants and row-level security (RLS) policies are the only authorization. A table with a grant and no RLS is open to every signed-in user. In a Function, only the queries you write are reachable, and the authorization checks sit next to them in code you can test. That's why we recommend Functions for backend logic.
 
 If you use the Data API:
 

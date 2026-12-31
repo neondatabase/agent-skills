@@ -115,7 +115,7 @@ export default app;
 
 ### Function templates
 
-Before writing a Function from scratch, run `neon functions templates list`. Add a match with `neon functions new <template>`, or read its code as a reference ([template docs](https://neon.com/docs/compute/functions/templates.md)).
+Before writing a Function from scratch, run `neon functions templates list`. Add a match with `neon functions new <template> -y`, or read its code as a reference ([template docs](https://neon.com/docs/compute/functions/templates.md)).
 
 ## Develop Locally and Deploy
 

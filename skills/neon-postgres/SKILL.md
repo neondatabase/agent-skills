@@ -109,7 +109,7 @@ Use `neon inspect db <check>` or the MCP tool `inspect_database` before you writ
 
 ### Postgres logs
 
-`neon logs query --source pg_endpoint` returns Postgres and PgBouncer logs. An empty result doesn't mean there were no errors: Postgres telemetry has to be on for the project. Turning it on or off restarts all of the project's computes, so ask first. Setup, filters, and slow-query logging are in the `neon` skill's [logs reference](https://neon.com/docs/ai/skills/neon/references/logs-loki.md#postgres-and-pgbouncer-logs).
+`neon logs query --source pg_endpoint` returns Postgres and PgBouncer logs. An empty result doesn't mean there were no errors: Postgres telemetry has to be on for the project. Turning it on or off restarts all of the project's computes, so ask first. Setup, filters, and slow-query logging are in the `neon` skill's [logs reference](https://neon.com/docs/ai/skills/neon/references/logs-loki.md).
 
 ## Compute Size, Scaling, and Suspension
 
