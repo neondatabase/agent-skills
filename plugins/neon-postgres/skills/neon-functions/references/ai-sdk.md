@@ -15,10 +15,15 @@ The agent needs the AI Gateway (and, for the image example, an Object Storage bu
 import { defineConfig } from "@neon/config/v1";
 
 export default defineConfig({
+  auth: true, // or your app's existing provider
   aiGateway: true,
   buckets: { images: {} },
   functions: {
-    agent: { name: "ai agent", source: "src/index.ts" },
+    agent: {
+      name: "ai agent",
+      source: "src/index.ts",
+      env: { APP_ORIGINS: { value: process.env.APP_ORIGINS, required: true } }, // for CORS
+    },
   },
 });
 ```
@@ -36,7 +41,7 @@ import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import { cors, getUserId } from "./auth"; // CORS headers and JWT check, as agent-backend.md shows
+import { cors, getUserId } from "./auth"; // copy src/auth.ts from agent-backend.md
 import { todos } from "./db/schema";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
@@ -134,8 +139,8 @@ So the long stream isn't cut off by your web host's serverless limits, have the 
 ## 5. Run and deploy
 
 ```bash
-neon dev      # injects DATABASE_URL + the gateway/storage creds; hot reload
-neon deploy   # provisions the gateway + bucket and deploys the function
+neon dev                    # injects DATABASE_URL + the gateway/storage creds; hot reload
+neon deploy --env <file>    # provisions the services and deploys the function; <file> has APP_ORIGINS
 ```
 
 ```bash

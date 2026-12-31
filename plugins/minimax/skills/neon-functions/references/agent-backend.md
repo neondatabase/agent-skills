@@ -27,17 +27,17 @@ Browser ──▶ your app backend ──▶ Neon Function                      
 > A Neon Function has a **public HTTPS URL — it is reachable by anyone.** A direct client→function call means there is no app backend in front of it to gate access, so **you must authenticate the function yourself.** Verify a JWT against the caller's JWKS, check a shared secret / API key, or reject the request. Never deploy an unauthenticated agent. Browser callers use short-lived user tokens. Server or proxy origin secrets (`X-Secret`) stay server-side; see [Production hardening](production-hardening.md).
 
 ```typescript
-// src/index.ts — verify the caller before doing any work
+// src/auth.ts
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const jwks = createRemoteJWKSet(new URL(process.env.NEON_AUTH_JWKS_URL!));
 const issuer = new URL(process.env.NEON_AUTH_BASE_URL!).origin;
 
-// Declare APP_ORIGINS in neon.ts, for example "https://app.example.com,http://localhost:3000"
+// For example "https://app.example.com,http://localhost:3000"
 if (!process.env.APP_ORIGINS) throw new Error("APP_ORIGINS is required");
 const allowedOrigins = new Set(process.env.APP_ORIGINS.split(","));
 
-function cors(request: Request): Record<string, string> {
+export function cors(request: Request): Record<string, string> {
   const origin = request.headers.get("origin");
   if (!origin || !allowedOrigins.has(origin)) return {};
   return {
@@ -48,39 +48,39 @@ function cors(request: Request): Record<string, string> {
   };
 }
 
-export default async function handler(request: Request) {
-  if (request.method === "OPTIONS")
-    return new Response(null, { status: 204, headers: cors(request) });
-
-  const auth = request.headers.get("authorization");
-  if (!auth?.toLowerCase().startsWith("bearer ")) {
-    return new Response("Unauthorized", {
-      status: 401,
-      headers: cors(request),
-    });
-  }
-  let userId: string;
+// The user's id, or null when the token is missing or invalid
+export async function getUserId(request: Request): Promise<string | null> {
+  const [scheme, token] = (request.headers.get("authorization") ?? "").split(" ");
+  if (scheme?.toLowerCase() !== "bearer" || !token) return null;
   try {
-    const { payload } = await jwtVerify(auth.slice(7), jwks, {
-      issuer,
-      audience: issuer,
-    });
-    if (!payload.sub) {
-      return new Response("Unauthorized", {
-        status: 401,
-        headers: cors(request),
-      });
-    }
-    userId = payload.sub;
+    const { payload } = await jwtVerify(token, jwks, { issuer, audience: issuer });
+    return payload.sub ?? null;
   } catch {
-    return new Response("Unauthorized", {
-      status: 401,
-      headers: cors(request),
-    });
+    return null;
   }
-  // Authorize resource access by userId, then run the agent scoped to that user.
-  // ... return result.toUIMessageStreamResponse({ headers: cors(request) })
 }
+```
+
+```typescript
+// src/index.ts
+import { cors, getUserId } from "./auth";
+
+export default async function handler(request: Request) {
+  const headers = cors(request);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
+
+  const userId = await getUserId(request);
+  if (!userId) return new Response("Unauthorized", { status: 401, headers });
+
+  // Load only this user's rows, or run the agent for this user. Send `headers` with every response.
+  return Response.json({ userId }, { headers });
+}
+```
+
+Declare the allowed origins in the Function's `env` in `neon.ts`, add them to your env file, and deploy with `neon deploy --env <file>`:
+
+```typescript
+env: { APP_ORIGINS: { value: process.env.APP_ORIGINS, required: true } },
 ```
 
 That snippet verifies Managed Auth tokens. For another identity, pass that app's JWKS URL and issuer through Function `env` (see [Environment Variables](environment-variables.md#environment-variables)) and include `audience` only when that token contract requires it. https://neon.com/docs/compute/functions/authentication.md
