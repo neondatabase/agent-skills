@@ -60,10 +60,10 @@ Link: https://neon.com/docs/introduction/branching.md
      --expires-at 2026-12-15T18:02:16Z
    ```
 
-4. Optionally fetch a connection string for the new branch:
+4. To connect to it, write its variables to an env file. Don't print the connection string, because it contains the password:
 
    ```bash
-   neon connection-string <branch-name>
+   neon env pull --branch <branch-name> --file <env-file>
    ```
 
 ## Create a Schema-Only Branch (Beta, Sensitive Data)
@@ -179,9 +179,9 @@ If the user asks for process recommendations (not just a single command), sugges
 
 After branch creation, ask whether the user wants to update local environment credentials to point at the new branch.
 
-- Ask: "Do you want me to update your `.env` `DATABASE_URL` to this new branch connection string?"
-- If yes, write the new branch connection string to the requested env file/key.
-- If no, leave credentials unchanged and share the connection string for manual use.
+- Ask: "Do you want your local env file to point at the new branch?"
+- If yes, run `neon checkout <branch-name>`, which pulls the branch's variables.
+- If no, leave the file unchanged and give the user the branch name. Never put a connection string in the chat, a log, or a commit, because it contains the password.
 - Never overwrite an existing env key without explicit confirmation.
 
 ## Neon Infrastructure as Code (`neon.ts`)
@@ -240,7 +240,7 @@ Common CI/CD use cases for Neon branches:
 3. Check the tool path first (CLI with `neon --version`; MCP only if the CLI isn't usable).
 4. Provide commands:
    - `neon branches create --name migration-test --parent main --expires-at 2026-12-15T18:02:16Z`
-   - `neon connection-string migration-test`
+   - `neon checkout migration-test`
 
 ### Example 2: Sensitive data development workflow
 

@@ -6,17 +6,14 @@ The default deploy bundles `source` into a single `index.mjs` with esbuild. A co
 | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
 | An npm package backed by a Node-API addon (`sharp`, most `@napi-rs/*` packages)             | [`externalPackages`](#externalpackages-npm-packages-with-a-node-addon) |
 | A file your own build step produces: a `.node` addon, a `.so`, a `.wasm`, model weights    | [`bundler: "none"`](#bundler-none-ship-a-prebuilt-directory) or a [custom `bundler`](#custom-bundler-return-the-file-map) |
-| A standalone executable you spawn (`ffmpeg`, a Go or Rust CLI)                              | A custom `bundler` or `"none"`, plus [a copy to `/run` at startup](#standalone-executables) |
-
-The examples use top-level `functions`, which needs `neon` CLI 4.20 or newer and `@neon/config` 1.6 or newer.
+| A standalone executable you spawn (`ffmpeg`, a Go or Rust CLI)                              | [`bundler: "none"` with the execute bit set](#standalone-executables) |
 
 ## The runtime a binary lands on
 
 - **linux, arm64, glibc**, Node.js 24. A binary built for macOS or x64 cannot load there.
 - The archive is extracted to `/opt/function`, a read-only filesystem. `import.meta.url` in the root `index.mjs` points there, so `new URL("./bin/tool", import.meta.url)` resolves to `/opt/function/bin/tool`.
-- **Every file arrives with mode `644`.** Unix permission bits in the zip are dropped on extraction, and `chmod` in place fails with `EROFS`. A `.node` or `.so` loads fine (it is `dlopen`ed, not executed). Spawning a file from `/opt/function` fails with `EACCES`.
-- `/tmp` is writable and mounted `noexec`: a copied binary still fails with `EACCES` after `chmod 755`.
-- `/run` is a writable tmpfs that allows exec (about 990 MiB, backed by the function's 2048 MiB of memory).
+- **Run executables from `/opt/function`.** Set the execute bit before you deploy, because `chmod` can't change the read-only copy. A `.node` or `.so` loads without it.
+- **Don't copy an executable to `/tmp` or `/run`.** Both are writable but mounted `noexec`, so starting it there fails with `EACCES`, even after `chmod 755`.
 
 The filesystem layout is observed behavior, not documented by Neon. Re-check it if spawning starts failing.
 
@@ -119,8 +116,8 @@ export default defineConfig({
         });
         return {
           "index.mjs": out.outputFiles[0].contents,
-          "bin/ffmpeg": new Uint8Array(
-            await readFile(new URL("./vendor/linux-arm64/ffmpeg", import.meta.url)),
+          "codec.wasm": new Uint8Array(
+            await readFile(new URL("./vendor/codec.wasm", import.meta.url)),
           ),
         };
       },
@@ -137,41 +134,34 @@ Cons: no architecture check; `externalPackages` cannot be combined with it, so a
 
 ## Standalone executables
 
-Ship the executable with a custom `bundler` or `bundler: "none"`, then copy it to `/run` and mark it executable once per isolate:
+Put a linux-arm64 build in the [prebuilt directory](#bundler-none-ship-a-prebuilt-directory) next to your handler, and set its execute bit before each deploy:
 
-```typescript
-// src/transcode.ts
+```bash
+chmod +x dist/fn/bin/ffmpeg && neon deploy --env .env.local
+```
+
+```js
+// dist/fn/index.mjs
 import { execFile } from "node:child_process";
-import { chmod, copyFile, mkdir } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
+const ffmpeg = process.env.FFMPEG_PATH || fileURLToPath(new URL("./bin/ffmpeg", import.meta.url));
 
-let ffmpeg: Promise<string> | undefined;
-function ffmpegPath(): Promise<string> {
-  if (process.env.FFMPEG_PATH) return Promise.resolve(process.env.FFMPEG_PATH);
-  ffmpeg ??= (async () => {
-    await mkdir("/run/bin", { recursive: true });
-    await copyFile(new URL("./bin/ffmpeg", import.meta.url), "/run/bin/ffmpeg");
-    await chmod("/run/bin/ffmpeg", 0o755);
-    return "/run/bin/ffmpeg";
-  })();
-  return ffmpeg;
-}
-
-export default async function handler(): Promise<Response> {
-  const { stdout } = await run(await ffmpegPath(), ["-version"]);
+export default async function handler() {
+  const { stdout } = await run(ffmpeg, ["-version"]);
   return new Response(stdout);
 }
 ```
 
-`neon dev` runs this code on your machine, where `/run` may not exist and a linux-arm64 binary cannot execute. Point it at a host install from the shell, and leave `FFMPEG_PATH` out of the function's deployed `env`:
+A linux-arm64 binary can't run on your machine under `neon dev`. Point it at a local install from the shell, and leave `FFMPEG_PATH` out of the Function's deployed `env`:
 
 ```bash
 FFMPEG_PATH="$(command -v ffmpeg)" neon dev
 ```
 
-The binary must be statically linked, or its shared libraries must exist in the runtime image. The copy costs memory: `/run` is RAM-backed and counts against the function's 2048 MiB.
+The binary must be statically linked, or its shared libraries must exist in the runtime image. If starting it fails with `EACCES`, the execute bit was missing at deploy time: set it and deploy again.
 
 ## Size limits
 

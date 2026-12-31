@@ -15,4 +15,4 @@ If env vars are injected at runtime instead of written to disk — or you simply
 
 When an agent should not write a local `.env`, instruct it (for example in your `AGENTS.md`) to run `neon checkout <branch> --no-env-pull` and rely on runtime injection.
 
-For reading env you _already_ have on disk (typed and validated against your `neon.ts`), use `parseEnv` — see [Type-safe env vars with parseEnv](https://neon.com/docs/ai/skills/neon/references/parse-env.md).
+For reading env you _already_ have on disk (typed and validated against your `neon.ts`), use `parseEnv` — see [Typed variables with `parseEnv`](neon-ts.md#typed-variables-with-parseenv).
