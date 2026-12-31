@@ -33,6 +33,21 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 const jwks = createRemoteJWKSet(new URL(process.env.NEON_AUTH_JWKS_URL!));
 const issuer = new URL(process.env.NEON_AUTH_BASE_URL!).origin;
 
+// Declare APP_ORIGINS in neon.ts, for example "https://app.example.com,http://localhost:3000"
+if (!process.env.APP_ORIGINS) throw new Error("APP_ORIGINS is required");
+const allowedOrigins = new Set(process.env.APP_ORIGINS.split(","));
+
+function cors(request: Request): Record<string, string> {
+  const origin = request.headers.get("origin");
+  if (!origin || !allowedOrigins.has(origin)) return {};
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Headers": "authorization, content-type",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    Vary: "Origin",
+  };
+}
+
 export default async function handler(request: Request) {
   if (request.method === "OPTIONS")
     return new Response(null, { status: 204, headers: cors(request) });

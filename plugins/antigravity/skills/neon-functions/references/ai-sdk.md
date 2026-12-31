@@ -36,7 +36,7 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import { getUserId } from "./auth"; // verifies the JWT, as agent-backend.md shows
+import { cors, getUserId } from "./auth"; // CORS headers and JWT check, as agent-backend.md shows
 import { todos } from "./db/schema";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
@@ -44,11 +44,13 @@ attachDatabasePool(pool);
 const db = drizzle(pool);
 
 export default async function handler(request: Request) {
+  const headers = cors(request);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (request.method !== "POST") {
-    return new Response("POST chat messages here", { status: 405 });
+    return new Response("POST chat messages here", { status: 405, headers });
   }
   const userId = await getUserId(request);
-  if (!userId) return new Response("Unauthorized", { status: 401 });
+  if (!userId) return new Response("Unauthorized", { status: 401, headers });
 
   // useChat sends UI messages
   const { messages } = (await request.json()) as { messages: UIMessage[] };
@@ -73,6 +75,7 @@ export default async function handler(request: Request) {
   });
 
   return result.toUIMessageStreamResponse({
+    headers,
     onError: (error) =>
       error instanceof Error ? error.message : String(error),
   });

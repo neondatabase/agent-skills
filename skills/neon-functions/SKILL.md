@@ -130,10 +130,10 @@ After a deploy, get the URL with `neon functions get <slug>` (`invocation_url`),
 
 ### Release to production
 
-Each branch has its own deployment and URL. Pushing to git or deploying the frontend doesn't deploy a Function, so release it before the frontend that calls it:
+Each branch has its own deployment and URL. Pushing to git or deploying the frontend doesn't deploy a Function. Release when the user asks for it, before the frontend that calls it. Apply schema migrations to the production branch first, then:
 
 ```bash
-neon config plan --branch <production-branch>
+neon config plan --branch <production-branch> --env <production-env-file>
 neon deploy --branch <production-branch> --env <production-env-file> --no-env-pull
 ```
 
